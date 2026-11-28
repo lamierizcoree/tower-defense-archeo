@@ -321,14 +321,14 @@ func _on_enemy_died(e: Enemy) -> void:
 				other.take_damage(30.0 if powder else 15.0)
 
 
-## Glyphes d'éveil : un boss en lâche toujours, un élite parfois (voir Run.GLYPH_*).
+## Glyphes d'éveil : un boss en lâche toujours, un élite parfois (voir Run.glyph_elite_chance).
 func _drop_glyph(e: Enemy, where: Vector2) -> void:
 	if Run.tutorial:
 		return
 	var n := 0
 	if e.is_boss():
 		n = Run.GLYPH_BOSS
-	elif e.elite and Run.rng.randf() < Run.GLYPH_ELITE_CHANCE:
+	elif e.elite and Run.rng.randf() < Run.glyph_elite_chance():
 		n = 1
 	if n == 0:
 		return
