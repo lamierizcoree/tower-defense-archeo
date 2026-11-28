@@ -19,6 +19,7 @@ const SPAWN_INTERVAL := 0.7
 const DUNES_PER_WAVE := 4
 const STORM_RANGE := 0.75
 const MACON_RANGE := 12.0
+const GLYPH_FX_TIME := 1.6
 const WAVE_INFO_RECT := Rect2(6, 34, 614, 24)   # zone de la ligne « Prochaine vague » à survoler
 
 # Deux dispositions, choisies selon la forme de l'écran (voir pick_layout et screen.gd) :
@@ -91,6 +92,8 @@ var gold_earned := 0             # or gagné pendant le niveau (ennemis, vagues,
 var lives_lost := 0
 var score_start := 0
 var sold_towers: Array = []      # tours revendues : [nom, dégâts, éliminations]
+var glyphs_found := 0            # glyphes d'éveil ramassés dans ce niveau
+var glyph_fx: Array = []         # glyphes qui s'envolent après la mort d'un élite : {"pos", "t"}
 
 
 func _ready() -> void:
@@ -160,6 +163,9 @@ func _load_layout() -> void:
 func _process(delta: float) -> void:
 	if message_time > 0.0:
 		message_time -= delta
+	for fx in glyph_fx:
+		fx["t"] += delta / Engine.time_scale
+	glyph_fx = glyph_fx.filter(func(fx): return fx["t"] < GLYPH_FX_TIME)
 	if wave_running and not ended:
 		if not spawn_queue.is_empty():
 			spawn_timer -= delta
@@ -303,13 +309,33 @@ func _on_enemy_died(e: Enemy) -> void:
 		Run.boss_killed = true
 	var was_poisoned := e.is_poisoned()
 	var where := e.global_position
+	_drop_glyph(e, where)
 	_remove_enemy(e)
 	_split(e, where)
+	if was_poisoned and e.poison_source is Tower and is_instance_valid(e.poison_source):
+		e.poison_source.spread_plague(where)
 	if was_poisoned and Run.has_joker("fiole"):
 		var powder := Run.has_duo("poudre")
 		for other in enemies.duplicate():
 			if is_instance_valid(other) and other.global_position.distance_to(where) <= (90.0 if powder else 60.0):
 				other.take_damage(30.0 if powder else 15.0)
+
+
+## Glyphes d'éveil : un boss en lâche toujours, un élite parfois (voir Run.GLYPH_*).
+func _drop_glyph(e: Enemy, where: Vector2) -> void:
+	if Run.tutorial:
+		return
+	var n := 0
+	if e.is_boss():
+		n = Run.GLYPH_BOSS
+	elif e.elite and Run.rng.randf() < Run.GLYPH_ELITE_CHANCE:
+		n = 1
+	if n == 0:
+		return
+	Run.glyphs += n
+	glyphs_found += n
+	glyph_fx.append({"pos": where, "t": 0.0})
+	_say("Glyphe d'éveil ramassé%s ! Il éveille une tour niveau 3" % (" (x%d)" % n if n > 1 else ""), 3.5)
 
 
 func _on_enemy_reached_goal(e: Enemy) -> void:
@@ -624,7 +650,14 @@ func upgrade_cost(t: Tower) -> int:
 			return int(ceil(tower_cost(t.type_id) * TowerTypes.TIER2_COST))
 		2:
 			return int(ceil(tower_cost(t.type_id) * TowerTypes.TIER3_COST))
+		3:
+			return int(ceil(tower_cost(t.type_id) * TowerTypes.AWAKEN_COST))
 	return -1
+
+
+## L'éveil de ce type de tour demande-t-il encore un glyphe (première fois dans l'expédition) ?
+func needs_glyph(t: Tower) -> bool:
+	return not (t.type_id in Run.awakened)
 
 
 ## Améliore une tour. which = "next" pour le niveau 2, "a" ou "b" pour la spécialisation.
@@ -632,13 +665,22 @@ func _try_upgrade(t: Tower, which: String) -> void:
 	var cost := upgrade_cost(t)
 	if cost < 0:
 		return
+	if t.tier == 3 and needs_glyph(t) and Run.glyphs < 1:
+		_say("Il faut un glyphe d'éveil (lâché par les élites et les boss)", 3.0)
+		return
 	if gold < cost:
 		_say("Pas assez d'or (%d)" % cost)
 		return
 	gold -= cost
 	t.spent += cost
 	t.tier += 1
-	if t.tier == 3:
+	if t.tier == 4:
+		if needs_glyph(t):
+			Run.glyphs -= 1
+			Run.awakened.append(t.type_id)
+		t.form = which
+		_say("Éveil ! %s" % t.form_data(which)["name"], 3.0)
+	elif t.tier == 3:
 		t.spec = which
 		_say("%s : %s !" % [t.data["name"], t.spec_data(which)["name"]])
 	else:
@@ -652,8 +694,20 @@ func _upgrade_origin(t: Tower) -> Vector2:
 	var p := t.global_position + Vector2(34, -30)
 	if p.x + UPGRADE_W > Grid.SCREEN.x - 6:
 		p.x = t.global_position.x - 34 - UPGRADE_W
-	p.y = clampf(p.y, Grid.OFFSET.y + 4, Grid.OFFSET.y + Grid.ROWS * Grid.CELL - 200)
+	p.y = clampf(p.y, Grid.OFFSET.y + 4, Grid.OFFSET.y + Grid.ROWS * Grid.CELL - _upgrade_height(t) - 4)
 	return p
+
+
+## Hauteur du menu d'amélioration.
+func _upgrade_height(t: Tower) -> float:
+	match t.tier:
+		1:
+			return 130.0
+		2:
+			return 194.0
+		3:
+			return 272.0
+	return 134.0
 
 
 const UPGRADE_W := 380.0
@@ -664,7 +718,9 @@ func _upgrade_buttons(t: Tower) -> Array:
 	match t.tier:
 		1:
 			return [[Rect2(o, Vector2(UPGRADE_W - 20, 48)), "next"]]
-		2:
+		2, 3:
+			if t.tier == 3:
+				o.y += 30  # sous la ligne de la spécialisation
 			return [[Rect2(o, Vector2(UPGRADE_W - 20, 56)), "a"], [Rect2(o + Vector2(0, 64), Vector2(UPGRADE_W - 20, 56)), "b"]]
 	return []
 
@@ -672,40 +728,77 @@ func _upgrade_buttons(t: Tower) -> Array:
 func _draw_upgrade_menu(font: Font, t: Tower, mouse: Vector2) -> void:
 	var o := _upgrade_origin(t)
 	var buttons := _upgrade_buttons(t)
-	var h := 66.0 + (buttons.size() * 64.0 if t.tier < 3 else 34.0)
+	var h := _upgrade_height(t)
+	var gold_col := Color("ffd54a")
 	overlay.draw_rect(Rect2(o, Vector2(UPGRADE_W, h)), Color(0.08, 0.07, 0.06, 0.95))
-	overlay.draw_rect(Rect2(o, Vector2(UPGRADE_W, h)), Color("ffd54a"), false, 1.5)
-	var title := "%s  ·  niveau %d" % [t.data["name"], t.tier]
-	if t.spec != "":
+	overlay.draw_rect(Rect2(o, Vector2(UPGRADE_W, h)), gold_col, false, 1.5)
+	var title := "%s  ·  niveau %d" % [t.data["name"], mini(t.tier, 3)]
+	if t.form != "":
+		title = "%s  ·  éveillée" % t.data["name"]
+	elif t.spec != "":
 		title += "  ·  " + t.spec_data(t.spec)["name"]
 	# image de la tour concernée par l'amélioration
 	overlay.draw_rect(Rect2(o + Vector2(6, 5), Vector2(44, 44)), Color(1, 1, 1, 0.06))
 	TowerArt.draw_icon(overlay, t.type_id, o + Vector2(28, 27), 44.0)
 	overlay.draw_string(font, o + Vector2(58, 22), title, HORIZONTAL_ALIGNMENT_LEFT, UPGRADE_W - 66, 16, Color.WHITE)
 	var cost := upgrade_cost(t)
-	var hint := "Améliorer (clic ailleurs pour fermer)" if t.tier == 1 else ("Choisis une spécialisation" if t.tier == 2 else "Niveau maximum")
+	var hint: String = ["Améliorer (clic ailleurs pour fermer)", "Choisis une spécialisation", "Éveil : choisis la forme finale", "Forme finale"][mini(t.tier, 4) - 1]
 	overlay.draw_string(font, o + Vector2(58, 40), hint, HORIZONTAL_ALIGNMENT_LEFT, UPGRADE_W - 66, 12, Color(1, 1, 1, 0.55))
-	if t.tier == 3:
-		overlay.draw_string(font, o + Vector2(10, 76), t.spec_data(t.spec)["desc"], HORIZONTAL_ALIGNMENT_LEFT, UPGRADE_W - 20, 13, Color("ffd54a"))
+	if t.tier >= 3:
+		overlay.draw_string(font, o + Vector2(10, 76), "Voie %s : %s" % [t.spec.to_upper(), t.spec_data(t.spec)["desc"]], HORIZONTAL_ALIGNMENT_LEFT, UPGRADE_W - 20, 13, gold_col)
+	if t.tier >= 4:
+		var fd := t.form_data(t.form)
+		UI.glyph(overlay, o + Vector2(20, 98), 18.0)
+		overlay.draw_string(font, o + Vector2(36, 102), fd["name"], HORIZONTAL_ALIGNMENT_LEFT, UPGRADE_W - 46, 14, Color("ffe9a8"))
+		overlay.draw_string(font, o + Vector2(36, 120), fd["desc"], HORIZONTAL_ALIGNMENT_LEFT, UPGRADE_W - 46, 12, Color(1, 1, 1, 0.75))
 		return
+	if t.tier == 3:
+		# Prix de l'éveil : un glyphe la première fois pour ce type de tour, puis de l'or seulement
+		var g := needs_glyph(t)
+		var note: String
+		var note2 := "les suivantes ne coûteront que de l'or (pour l'expédition)"
+		var note_col := Color(1, 1, 1, 0.6)
+		if not g:
+			note = "Éveil des %ss déjà débloqué : il ne coûte que de l'or" % t.data["name"]
+			note2 = ""
+			note_col = Color("8fdc6a")
+		elif Run.glyphs > 0:
+			note = "1er éveil d'une %s : 1 glyphe (tu en as %d) ;" % [t.data["name"], Run.glyphs]
+		else:
+			note = "Il faut 1 glyphe d'éveil : les élites et les boss en lâchent"
+			note2 = ""
+			note_col = Color(1, 0.55, 0.45)
+		UI.glyph(overlay, o + Vector2(UPGRADE_W - 20, h - 24), 18.0, 1.0 if (not g or Run.glyphs > 0) else 0.4)
+		overlay.draw_string(font, o + Vector2(10, h - 28 if note2 != "" else h - 18), note, HORIZONTAL_ALIGNMENT_LEFT, UPGRADE_W - 44, 12, note_col)
+		if note2 != "":
+			overlay.draw_string(font, o + Vector2(10, h - 12), note2, HORIZONTAL_ALIGNMENT_LEFT, UPGRADE_W - 44, 12, note_col)
+	var ok := gold >= cost and (t.tier < 3 or not needs_glyph(t) or Run.glyphs > 0)
 	for b in buttons:
 		var r: Rect2 = b[0]
 		var hot := r.has_point(mouse)
-		var ok := gold >= cost
-		overlay.draw_rect(r, Color(1, 1, 1, 0.16 if hot and ok else 0.07))
-		overlay.draw_rect(r, Color("ffd54a") if hot and ok else Color(1, 1, 1, 0.25), false, 1.5)
+		var awaken := t.tier == 3
+		var accent := Color("ffb347") if awaken else gold_col
+		overlay.draw_rect(r, Color(1, 0.85, 0.4, 0.12) if awaken and not (hot and ok) else Color(1, 1, 1, 0.16 if hot and ok else 0.07))
+		overlay.draw_rect(r, accent if hot and ok else Color(1, 1, 1, 0.25), false, 1.5)
 		var label: String
 		var desc: String
 		if b[1] == "next":
 			label = "Niveau 2"
 			desc = "Dégâts et effets +%d %%, portée +%d %%" % [roundi((TowerTypes.TIER2_POWER - 1.0) * 100), roundi((TowerTypes.TIER2_RANGE - 1.0) * 100)]
+		elif awaken:
+			var fd := t.form_data(b[1])
+			label = fd["name"]
+			desc = fd["desc"]
 		else:
 			var sd := t.spec_data(b[1])
 			label = "Voie %s : %s" % [String(b[1]).to_upper(), sd["name"]]
 			desc = sd["desc"]
 		var col := Color.WHITE if ok else Color(1, 1, 1, 0.4)
-		overlay.draw_string(font, r.position + Vector2(10, 20), label, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 90, 14, col)
-		overlay.draw_string(font, r.position + Vector2(r.size.x - 80, 20), "%d or" % cost, HORIZONTAL_ALIGNMENT_RIGHT, 70, 14, Color("ffe066") if ok else Color(1, 0.5, 0.4))
+		var price := "%d or" % cost
+		if awaken and needs_glyph(t):
+			price = "1 glyphe + %d or" % cost
+		overlay.draw_string(font, r.position + Vector2(10, 20), label, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 140, 14, Color("ffe9a8") if awaken and ok else col)
+		overlay.draw_string(font, r.position + Vector2(r.size.x - 140, 20), price, HORIZONTAL_ALIGNMENT_RIGHT, 130, 13, Color("ffe066") if ok else Color(1, 0.5, 0.4))
 		overlay.draw_multiline_string(font, r.position + Vector2(10, 38), desc, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 20, 12, 2, Color(1, 1, 1, 0.7 if ok else 0.4))
 
 
@@ -1320,6 +1413,18 @@ func _draw_hud(font: Font) -> void:
 	if Engine.time_scale > 1.0:
 		stats += "    x2"
 	draw_string(font, Vector2(500, 24), stats, HORIZONTAL_ALIGNMENT_LEFT, 450, 17, Color.WHITE)
+	if not Run.tutorial:
+		# Glyphes d'éveil
+		var gx := 500.0 + font.get_string_size(stats, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 22.0
+		UI.glyph(self, Vector2(gx, 18), 18.0, 1.0 if Run.glyphs > 0 else 0.45)
+		draw_string(font, Vector2(gx + 11, 24), str(Run.glyphs), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color("ffe9a8") if Run.glyphs > 0 else Color(1, 1, 1, 0.5))
+	# Glyphes qui s'envolent vers le compteur
+	for fx in glyph_fx:
+		var k: float = fx["t"] / GLYPH_FX_TIME
+		var at: Vector2 = fx["pos"] + Vector2(0, -60.0 * k)
+		var size := 26.0 + 10.0 * sin(k * PI)
+		draw_circle(at, size * 0.9, Color(1, 0.85, 0.35, 0.25 * (1.0 - k)))
+		UI.glyph(self, at, size, 1.0 - k * k)
 
 	var line2 := ""
 	if not wave_running and wave_index < waves.size() - 1:
@@ -1499,12 +1604,17 @@ func _line(text: String, size := 13, color := Color(1, 1, 1, 0.85)) -> Array:
 func _tower_panel(id: String, t: Tower) -> Array:
 	var d := TowerTypes.get_type(id)
 	var head: String = d["name"]
-	if t and t.tier > 1:
+	if t and t.form != "":
+		head += "  ·  éveillée"
+	elif t and t.tier > 1:
 		head += "  ·  niveau %d" % t.tier
 	var lines := [_line(head, 17, Color.WHITE), _line(d["desc"], 13, Color(1, 1, 1, 0.6))]
 	if t and t.spec != "":
 		var sd := t.spec_data(t.spec)
 		lines.append(_line("%s : %s" % [sd["name"], sd["desc"]], 13, Color("ffd54a")))
+	if t and t.form != "":
+		var fd := t.form_data(t.form)
+		lines.append(_line("%s : %s" % [fd["name"], fd["desc"]], 13, Color("ffb347")))
 	var cell: Vector2i = t.cell if t else Vector2i(-10, -10)
 	var line_mode: bool = t != null and t.is_line()
 	var effect: float = t.effect_mult() if t else 1.0
@@ -1568,6 +1678,8 @@ func _tower_panel(id: String, t: Tower) -> Array:
 			lines.append(_line("  • %s : %s" % [r["name"], _short_relic(rid)], 13, Relics.RARITY_COLORS[r["rarity"]]))
 		if t.tier < 3:
 			lines.append(_line("Clic ou U : améliorer (%d or)" % upgrade_cost(t), 13, Color("ffe066")))
+		elif t.tier == 3:
+			lines.append(_line("Clic ou U : éveil (%s%d or)" % ["1 glyphe + " if needs_glyph(t) else "", upgrade_cost(t)], 13, Color("ffb347")))
 		lines.append(_line("Revente (clic droit) : %d or" % (t.spent / 2), 13, Color(1, 1, 1, 0.6)))
 	else:
 		lines.append(_line("Reliques : %d (une seule légendaire)" % (2 if Run.has_joker("ecrin") else 1)))
@@ -1813,6 +1925,7 @@ func _make_summary(treasure_kept: int) -> void:
 		"mission": Run.mission,
 		"mission_ok": Run.mission_ok,
 		"synergies": Jokers.active_synergies(Run.jokers),
+		"glyphs": glyphs_found,
 	}
 
 
@@ -1876,6 +1989,8 @@ func _draw_summary() -> void:
 	var notes := []
 	if summary["mission"] != "":
 		notes.append("Mission %s : %s" % ["réussie" if summary["mission_ok"] else "ratée", Missions.get_mission(summary["mission"])["desc"]])
+	if summary["glyphs"] > 0:
+		notes.append("Glyphes d'éveil ramassés : %d (tu en as %d)" % [summary["glyphs"], Run.glyphs])
 	if not summary["synergies"].is_empty():
 		notes.append("Synergies : " + ", ".join(summary["synergies"]))
 	for i in notes.size():

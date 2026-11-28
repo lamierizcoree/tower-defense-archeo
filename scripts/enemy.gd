@@ -29,6 +29,9 @@ var alchemy := false         # clan Alchimistes 3 : ralenti + empoisonné = +25 
 var hp_mult := 1.0           # multiplicateur de PV de la vague (sans le bonus d'élite)
 var elite := false           # difficulté « Élites errants » : plus de PV, coûte 1 vie de plus
 var acid := 0.0              # spécialisation Acide : dégâts subis en plus tant qu'il est empoisonné
+var stun_time := 0.0         # gelé ou étourdi (formes éveillées) : ne bouge plus
+var brittle := 0.0           # Givre mordant : dégâts subis en plus
+var brittle_time := 0.0
 var regen := 0.0             # difficulté « Chair maudite » : part des PV regagnée par seconde
 var others: Array = []       # tous les ennemis du niveau (pour l'embaumeur)
 var towers: Dictionary = {}  # toutes les tours du niveau (pour le pilleur)
@@ -119,6 +122,9 @@ func _process(delta: float) -> void:
 	_update_effects(delta)
 	if dead:
 		return
+	if stun_time > 0.0:
+		queue_redraw()
+		return
 	var current_speed := speed * slow_factor * float(card_fx.get("speed", 1.0))
 	if ice.has(Grid.world_to_cell(position)) and not flies():
 		current_speed *= 2.0  # ça glisse !
@@ -137,6 +143,11 @@ func _process(delta: float) -> void:
 
 
 func _update_effects(delta: float) -> void:
+	stun_time = maxf(0.0, stun_time - delta)
+	if brittle_time > 0.0:
+		brittle_time -= delta
+		if brittle_time <= 0.0:
+			brittle = 0.0
 	if slow_time > 0.0:
 		slow_time -= delta
 		if slow_time <= 0.0:
@@ -204,6 +215,8 @@ func take_damage(amount: float, source: Node = null) -> void:
 	if alchemy and poison_time > 0.0 and slow_time > 0.0:
 		amount *= 1.0 + Jokers.ALCHIMISTES_DAMAGE
 	amount *= 1.0 + float(card_fx.get("vulnerable", 0.0))
+	if brittle_time > 0.0:
+		amount *= 1.0 + brittle
 	if source != null and is_instance_valid(source):
 		source.dealt += minf(amount, maxf(hp, 0.0))
 		last_hit = source
@@ -223,6 +236,14 @@ func apply_slow(factor: float, duration: float) -> void:
 		factor = lerpf(factor, 1.0, 0.5)  # les boss résistent à moitié
 	slow_factor = minf(slow_factor, factor)
 	slow_time = maxf(slow_time, duration)
+
+
+## Gèle ou étourdit l'ennemi : il ne bouge plus. Les boss résistent à moitié.
+## Ne se prolonge pas : un nouveau gel ne fait que remplacer un gel plus court.
+func stun(duration: float) -> void:
+	if is_boss():
+		duration *= 0.5
+	stun_time = maxf(stun_time, duration)
 
 
 ## Empoisonne l'ennemi. Un nouveau poison remplace l'ancien s'il est plus fort.
@@ -382,6 +403,12 @@ func _draw_status(r: float) -> void:
 		draw_arc(Vector2.ZERO, r + 6, 0.0, TAU, 28, Color("ffd54a"), 2.5)
 	if slow_time > 0.0:
 		draw_arc(Vector2.ZERO, r + 3, 0.0, TAU, 24, Color("7fd6e8"), 3.0)
+	if stun_time > 0.0:
+		# gelé ou étourdi : bloc de glace bleuté
+		draw_rect(Rect2(-r - 2, -r - 2, 2 * r + 4, 2 * r + 4), Color(0.75, 0.93, 1.0, 0.35))
+		draw_rect(Rect2(-r - 2, -r - 2, 2 * r + 4, 2 * r + 4), Color(0.85, 0.97, 1.0, 0.8), false, 1.5)
+	if brittle_time > 0.0:
+		draw_arc(Vector2.ZERO, r + 8, 0.0, TAU, 6, Color("bfe6ff"), 1.5)  # givre mordant : hexagone
 
 	# Barre de vie
 	var w := maxf(30.0, r * 2.2)

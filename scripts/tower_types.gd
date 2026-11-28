@@ -25,6 +25,10 @@ const TIER2_RANGE := 1.1
 const TIER2_COST := 0.6
 const TIER3_COST := 1.0
 
+## Éveil (niveau 4, forme finale) : prix en or, en part du prix de la tour. Il faut en plus
+## dépenser un glyphe d'éveil la première fois pour chaque type de tour (voir Run.awakened).
+const AWAKEN_COST := 1.5
+
 const ORDER := ["arbalete", "baliste", "mortier", "givre", "alambic", "totem", "carabine"]
 
 const DATA := {
@@ -102,6 +106,54 @@ const DATA := {
 			"b": {"name": "Gros gibier", "desc": "Dégâts x1,6, vise le plus résistant (volants d'abord)",
 				"damage_x": 1.6, "strongest": true},
 		},
+	},
+}
+
+
+## Formes éveillées (niveau 4) : deux choix par tour, débloqués avec un glyphe d'éveil
+## (lâché par les élites et les boss). Mêmes clés que les spécialisations, plus :
+##   multishot (nombre de cibles), execute (achève sous cette part de PV, sauf boss),
+##   stun (secondes d'arrêt), chain [rebonds, part des dégâts], hits_air (le mortier touche
+##   les volants), freeze [toutes les X s, durée du gel], brittle (dégâts subis en plus près
+##   du Givre), plague (voisins contaminés quand un empoisonné meurt), global_range.
+const AWAKEN := {
+	"arbalete": {
+		"a": {"name": "Arbalète des Sept Vents", "desc": "Tire sur 3 ennemis à la fois", "multishot": 3},
+		"b": {"name": "Œil d'Horus", "desc": "Dégâts x2 ; achève net les ennemis sous 20 % de PV (sauf boss)",
+			"damage_x": 2.0, "execute": 0.2},
+	},
+	"baliste": {
+		"a": {"name": "Baliste du Colosse", "desc": "Dégâts x2,5 ; chaque carreau étourdit la cible 0,7 s",
+			"damage_x": 2.5, "stun": 0.7},
+		"b": {"name": "Lance-foudre", "desc": "Le carreau rebondit sur 4 ennemis proches (80 % des dégâts)",
+			"chain": [4, 0.8]},
+	},
+	"mortier": {
+		"a": {"name": "Bombarde du Sphinx", "desc": "Tire 3 obus à la fois, sur 3 cibles", "multishot": 3},
+		"b": {"name": "Pluie de météores", "desc": "Dégâts x2,5, explosion +40 %, touche aussi les volants",
+			"damage_x": 2.5, "radius_x": 1.4, "hits_air": true},
+	},
+	"givre": {
+		"a": {"name": "Cœur de l'hiver", "desc": "Gèle net les ennemis à portée pendant 1 s, toutes les 4 s",
+			"freeze": [4.0, 1.0]},
+		"b": {"name": "Givre mordant", "desc": "Les ennemis à portée subissent +35 % de dégâts de toutes les tours",
+			"brittle": 0.35},
+	},
+	"alambic": {
+		"a": {"name": "Peste ancienne", "desc": "Poison x2 ; un empoisonné qui meurt contamine 3 voisins",
+			"poison_x": 2.0, "plague": 3},
+		"b": {"name": "Élixir de dissolution", "desc": "Poison x3 ; les empoisonnés subissent +40 % de dégâts",
+			"poison_x": 3.0, "acid": 0.4},
+	},
+	"totem": {
+		"a": {"name": "Idole du Soleil", "desc": "Bonus de cadence x2,2 et portée x1,5", "buff_x": 2.2, "range_x": 1.5},
+		"b": {"name": "Idole des ancêtres", "desc": "Tours à portée : +60 % de dégâts", "rage": 0.6},
+	},
+	"carabine": {
+		"a": {"name": "Fusil du Pharaon", "desc": "Dégâts x1,5 ; la balle traverse tout sur sa trajectoire",
+			"damage_x": 1.5, "pierce": true},
+		"b": {"name": "Œil du faucon", "desc": "Portée sur toute la carte, cadence x1,8",
+			"global_range": true, "rate_x": 1.8},
 	},
 }
 
