@@ -14,7 +14,6 @@ var tier := 1                  # niveau de la tour : 1, 2 ou 3
 var spec := ""                 # spécialisation choisie au niveau 3 : "a" ou "b"
 var form := ""                 # forme éveillée choisie au niveau 4 : "a" ou "b" (voir TowerTypes.AWAKEN)
 var freeze_timer := 0.0        # Cœur de l'hiver : temps avant le prochain gel
-var extra_shots: Array = []    # tirs en plus (plusieurs cibles, rebonds) pour le dessin
 var spent := 0                 # or dépensé (pose + améliorations), la moitié est rendue à la revente
 var dealt := 0.0              # dégâts infligés dans ce niveau (bilan)
 var kills := 0                 # ennemis achevés dans ce niveau (bilan)
@@ -22,10 +21,7 @@ var aim := -PI / 2            # direction de l'arme (dessin), vers le haut au d�
 var aim_target := -PI / 2
 var jammed := 0.0              # secondes restantes de sabotage (pilleur) ou de gel (Colosse gelé)
 
-# Effets visuels du dernier tir
-var shot_target := Vector2.ZERO
-var echo_target := Vector2.ZERO
-var has_echo := false
+# Recul de l'arme au dernier tir (les projectiles sont dans projectiles.gd)
 var shot_time := 0.0
 const SHOT_DURATION := 0.12
 
@@ -295,45 +291,35 @@ func _splash_radius() -> float:
 # --- Attaque -----------------------------------------------------------------
 
 ## Tire si possible. Renvoie true si un tir a eu lieu.
+## Les tirs partent en projectiles (voir projectiles.gd) : les dégâts arrivent à l'impact.
 func _attack() -> bool:
 	if is_line():
 		return _attack_line()
+	var fx: Projectiles = level.projectiles
 	match data["attack"]:
 		"single":
 			var targets := _find_targets(int(form_val("multishot", 1)))
 			if targets.is_empty():
 				return false
-			extra_shots.clear()
 			_show_shot(targets[0])
+			var pierce: bool = spec_val("pierce", false) or form_val("pierce", false)
 			for k in targets.size():
-				if k > 0:
-					extra_shots.append(targets[k].global_position - global_position)
-				_hit_single(targets[k], k == 0)
+				fx.fire(self, targets[k], _projectile_kind(), "single",
+						{"first": k == 0, "pierce": pierce, "length": minf(range_px(), 900.0)})
 		"splash":
 			var targets := _find_targets(int(form_val("multishot", 1)), data.get("min_range", 0.0))
 			if targets.is_empty():
 				return false
-			extra_shots.clear()
 			_show_shot(targets[0])
-			var fire: Variant = spec_val("fire")
-			var air: bool = form_val("hits_air", false)
-			for k in targets.size():
-				var center: Vector2 = targets[k].global_position
-				if k > 0:
-					extra_shots.append(center - global_position)
-				for e in level.enemies.duplicate():
-					if is_instance_valid(e) and not e.dead and (air or not e.flies()) and e.global_position.distance_to(center) <= _splash_radius():
-						if fire != null:
-							e.apply_poison(fire[0] * _damage_mult() * tier_power(), fire[1], self)
-						e.take_damage(_damage(), self)
+			var kind := "meteore" if form_val("hits_air", false) else "obus"
+			for t in targets:
+				fx.fire(self, t, kind, "splash", {"fire": spec_val("fire") != null})
 		"aura":
+			# Givre : un éclat de glace vers chaque ennemi à portée
 			var hit := false
-			var s := _slow()
-			for e in level.enemies.duplicate():
+			for e in level.enemies:
 				if _in_range(e):
-					e.apply_slow(s[0], s[1])
-					_make_brittle(e, s[1])
-					e.take_damage(_damage(), self)
+					fx.fire(self, e, "eclat", "shard")
 					hit = true
 			if not hit:
 				return false
@@ -343,42 +329,85 @@ func _attack() -> bool:
 			if target == null:
 				return false
 			_show_shot(target)
-			_poison(target)
-			var cloud: float = spec_val("cloud", 0.0)
-			if cloud > 0.0:
-				for e in level.enemies:
-					if e != target and is_instance_valid(e) and not e.dead and e.global_position.distance_to(target.global_position) <= cloud:
-						_poison(e)
+			fx.fire(self, target, "fiole", "poison")
 	return true
 
 
-## Un tir sur une cible unique (Arbalète, Baliste, Carabine), avec tous ses effets.
+## Genre de projectile des tours à cible unique.
+func _projectile_kind() -> String:
+	match type_id:
+		"baliste":
+			return "gros_carreau"
+		"carabine":
+			return "balle"
+	return "carreau"
+
+
+## Un projectile arrive (appelé par projectiles.gd) : on applique son effet.
+func projectile_hit(s: Dictionary) -> void:
+	var target = s["target"]
+	var alive: bool = target != null and is_instance_valid(target) and not target.dead
+	var at: Vector2 = s["at"]
+	match s["mode"]:
+		"single":
+			if alive:
+				_hit_single(target, s.get("first", true))
+		"echo":
+			if alive:
+				target.take_damage(s["dmg"], self)
+		"splash":
+			_explode(at)
+		"shard":
+			if alive:
+				var sl := _slow()
+				target.apply_slow(sl[0], sl[1])
+				_make_brittle(target, sl[1])
+				target.take_damage(_damage(), self)
+		"poison":
+			if alive:
+				_poison(target)
+			var cloud: float = spec_val("cloud", 0.0)
+			if cloud > 0.0:
+				for e in level.enemies:
+					if e != target and is_instance_valid(e) and not e.dead and e.position.distance_to(at) <= cloud:
+						_poison(e)
+
+
+## Un carreau qui traverse (Perce-rangs, Fusil du Pharaon) touche un ennemi en route.
+func pierce_hit(e: Enemy, s: Dictionary) -> void:
+	if e == s["target"]:
+		_hit_single(e, s.get("first", true))
+	else:
+		e.take_damage(_damage(), self)
+
+
+## Explosion d'un obus au point d'impact.
+func _explode(center: Vector2) -> void:
+	var fire: Variant = spec_val("fire")
+	var air: bool = form_val("hits_air", false)
+	for e in level.enemies.duplicate():
+		if is_instance_valid(e) and not e.dead and (air or not e.flies()) and e.position.distance_to(center) <= _splash_radius():
+			if fire != null:
+				e.apply_poison(fire[0] * _damage_mult() * tier_power(), fire[1], self)
+			e.take_damage(_damage(), self)
+
+
+## Un tir sur une cible unique (Arbalète, Baliste, Carabine), avec tous ses effets, à l'impact.
 ## first : seul le premier tir d'une salve déclenche l'Écho.
 func _hit_single(target: Enemy, first: bool) -> void:
 	var dmg := _damage()
-	if spec_val("pierce", false) or form_val("pierce", false):
-		# Perce-rangs : touche tout ce qui est sur la trajectoire, jusqu'à la portée
-		var end := global_position + (target.global_position - global_position).normalized() * minf(range_px(), 900.0)
-		if first:
-			shot_target = end - global_position
-		for e in level.enemies.duplicate():
-			if e != target and is_instance_valid(e) and not e.dead \
-					and Geometry2D.get_closest_point_to_segment(e.global_position, global_position, end).distance_to(e.global_position) <= 18.0:
-				e.take_damage(dmg, self)
 	var harpoon: Variant = spec_val("harpoon")
 	if harpoon != null:
 		target.apply_slow(harpoon[0], harpoon[1])
 	var stun: float = form_val("stun", 0.0)
 	if stun > 0.0:
 		target.stun(stun)
-	if first:
-		has_echo = false
-		if Run.has_joker("echo"):
-			var second := _closest_other(target)
-			if second:
-				has_echo = true
-				echo_target = second.global_position - global_position
-				second.take_damage(dmg * (1.0 if Run.has_duo("arsenal") else ECHO_DAMAGE), self)
+	if first and Run.has_joker("echo"):
+		# Écho : le tir ricoche sur l'ennemi le plus proche
+		var second := _closest_other(target)
+		if second:
+			level.projectiles.fire(self, second, _projectile_kind(), "echo",
+					{"from": target.position, "dmg": dmg * (1.0 if Run.has_duo("arsenal") else ECHO_DAMAGE)})
 	var chain: Variant = form_val("chain")
 	if chain != null:
 		# Lance-foudre : rebondit d'ennemi en ennemi
@@ -389,7 +418,7 @@ func _hit_single(target: Enemy, first: bool) -> void:
 			if next == null:
 				break
 			hit.append(next)
-			extra_shots.append([from.global_position - global_position, next.global_position - global_position])
+			level.projectiles.lightning(from.position, next.position)
 			next.take_damage(dmg * float(chain[1]), self)
 			from = next
 	target.take_damage(dmg * (float(data.get("air_damage", 1.0)) if target.flies() else 1.0), self)
@@ -408,6 +437,7 @@ func _freeze(duration: float) -> bool:
 			hit = true
 	if hit:
 		shot_time = SHOT_DURATION * 4
+		level.projectiles.frost_burst(position, range_px())
 	return hit
 
 
@@ -543,9 +573,8 @@ func _closest_other(target: Enemy, exclude: Array = [], max_d := ECHO_RANGE) -> 
 
 
 func _show_shot(target: Enemy) -> void:
-	shot_target = target.global_position - global_position
 	shot_time = SHOT_DURATION
-	aim_target = shot_target.angle()
+	aim_target = (target.global_position - global_position).angle()
 
 
 func _draw() -> void:
@@ -590,26 +619,9 @@ func _draw() -> void:
 		draw_rect(Rect2(-s / 2, -s / 2, s, s), Color(0.15, 0.1, 0.25, 0.55))
 		draw_arc(Vector2.ZERO, s * 0.45, -PI / 2, -PI / 2 + TAU * minf(1.0, jammed / 4.0), 24, Color("c8a6ff"), 3.0)
 		return
-	if shot_time > 0.0 and not is_line():
-		match data["attack"]:
-			"single":
-				var w := 5.0 if type_id == "baliste" else 3.0
-				draw_line(Vector2.ZERO, shot_target, Color("ffe066"), w)
-				for x in extra_shots:
-					if x is Array:
-						draw_line(x[0], x[1], Color("bfe6ff"), 3.0)  # rebond du Lance-foudre
-					else:
-						draw_line(Vector2.ZERO, x, Color("ffe066"), w)
-				if has_echo:
-					draw_line(shot_target, echo_target, Color("ffe066", 0.6), 2.0)
-			"splash":
-				draw_circle(shot_target, _splash_radius(), Color(1.0, 0.55, 0.15, 0.35))
-				for x in extra_shots:
-					draw_circle(x, _splash_radius(), Color(1.0, 0.55, 0.15, 0.35))
-			"aura":
-				draw_circle(Vector2.ZERO, range_px(), Color(0.85, 0.97, 1.0, 0.45) if shot_time > SHOT_DURATION * 2 else Color(0.6, 0.9, 1.0, 0.25))
-			"poison":
-				draw_line(Vector2.ZERO, shot_target, Color("8fd14f"), 3.0)
+	if shot_time > SHOT_DURATION and data["attack"] == "aura":
+		# Givre : léger souffle froid autour de la tour quand elle lance ses éclats
+		draw_arc(Vector2.ZERO, s * 0.6 + (SHOT_DURATION * 2 - shot_time) * 120.0, 0.0, TAU, 24, Color(0.85, 0.97, 1.0, 0.5 * (shot_time / SHOT_DURATION - 1.0)), 2.0)
 
 
 ## Rectangle de la ligne de tir, en coordonnées de la tour.

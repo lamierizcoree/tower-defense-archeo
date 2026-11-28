@@ -82,6 +82,7 @@ var selected_relic := -1   # index dans Run.relics de la relique à poser (-1 = 
 var ended := false
 var message := ""
 var message_time := 0.0
+var projectiles: Projectiles   # tirs des tours et effets d'impact (projectiles.gd)
 var overlay: Node2D   # calque dessiné par-dessus les tours et les ennemis (fiches d'infos)
 
 # Bilan de fin de niveau
@@ -123,6 +124,8 @@ func _ready() -> void:
 	_shift_dunes()
 	_refresh_paths()
 	_say("Joue tes cartes, puis lance la vague")
+	projectiles = Projectiles.new()
+	add_child(projectiles)
 	var layer := CanvasLayer.new()
 	layer.follow_viewport_enabled = true   # suit la mise à l'échelle de l'écran (screen.gd)
 	add_child(layer)
