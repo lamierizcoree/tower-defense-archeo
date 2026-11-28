@@ -200,3 +200,21 @@ static func card_symbol(canvas: CanvasItem, kind: String, at: Vector2, color: Co
 			canvas.draw_circle(at + Vector2(4, -2), 2.5, Color(0.1, 0.05, 0.15))
 		"boost":
 			canvas.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -12), at + Vector2(9, 2), at + Vector2(3, 2), at + Vector2(3, 11), at + Vector2(-3, 11), at + Vector2(-3, 2), at + Vector2(-9, 2)]), color)
+
+
+## Glyphe d'éveil : une tablette de pierre gravée d'un œil doré (ressource des formes éveillées).
+static func glyph(canvas: CanvasItem, at: Vector2, size: float, alpha := 1.0) -> void:
+	var w := size * 0.78
+	var h := size
+	var r := Rect2(at - Vector2(w, h) / 2, Vector2(w, h))
+	canvas.draw_rect(r.grow(1.5), Color(0.2, 0.12, 0.05, 0.8 * alpha))
+	canvas.draw_rect(r, Color(0.55, 0.42, 0.25, alpha))
+	canvas.draw_rect(r.grow(-size * 0.08), Color(0.67, 0.53, 0.33, alpha))
+	var gold := Color(1.0, 0.82, 0.3, alpha)
+	var e := at + Vector2(0, -size * 0.08)
+	var ew := w * 0.36
+	canvas.draw_colored_polygon(PackedVector2Array([e + Vector2(-ew, 0), e + Vector2(0, -size * 0.17), e + Vector2(ew, 0), e + Vector2(0, size * 0.17)]), gold)
+	canvas.draw_circle(e, size * 0.08, Color(0.3, 0.18, 0.05, alpha))
+	# trait sous l'œil, à la manière des hiéroglyphes
+	canvas.draw_line(e + Vector2(-ew * 0.3, size * 0.16), e + Vector2(-ew * 0.5, size * 0.38), gold, maxf(1.5, size * 0.07))
+	canvas.draw_line(e + Vector2(ew * 0.1, size * 0.16), e + Vector2(ew * 0.55, size * 0.36), gold, maxf(1.5, size * 0.07))

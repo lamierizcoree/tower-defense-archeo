@@ -12,6 +12,9 @@ var relics: Array[int] = []    # index des reliques de Run.relics posées dans c
 var line_dir := Vector2i.RIGHT # direction de tir avec la Lance du Pharaon
 var tier := 1                  # niveau de la tour : 1, 2 ou 3
 var spec := ""                 # spécialisation choisie au niveau 3 : "a" ou "b"
+var form := ""                 # forme éveillée choisie au niveau 4 : "a" ou "b" (voir TowerTypes.AWAKEN)
+var freeze_timer := 0.0        # Cœur de l'hiver : temps avant le prochain gel
+var extra_shots: Array = []    # tirs en plus (plusieurs cibles, rebonds) pour le dessin
 var spent := 0                 # or dépensé (pose + améliorations), la moitié est rendue à la revente
 var dealt := 0.0              # dégâts infligés dans ce niveau (bilan)
 var kills := 0                 # ennemis achevés dans ce niveau (bilan)
@@ -27,6 +30,9 @@ var shot_time := 0.0
 const SHOT_DURATION := 0.12
 
 const ECHO_RANGE := 110.0
+const CHAIN_RANGE := 130.0
+const GLOBAL_RANGE := 2000.0
+const PLAGUE_RANGE := 80.0
 const ECHO_DAMAGE := 0.6
 
 
@@ -47,8 +53,26 @@ func spec_val(key: String, default: Variant = null) -> Variant:
 	return data["specs"][spec].get(key, default)
 
 
+## Valeur d'une option de la forme éveillée, ou default.
+func form_val(key: String, default: Variant = null) -> Variant:
+	if form == "":
+		return default
+	return TowerTypes.AWAKEN[type_id][form].get(key, default)
+
+
+func form_data(which: String) -> Dictionary:
+	return TowerTypes.AWAKEN[type_id][which]
+
+
+## Multiplicateur combiné de la spécialisation et de la forme éveillée.
+func mod_x(key: String) -> float:
+	return float(spec_val(key, 1.0)) * float(form_val(key, 1.0))
+
+
 ## Nom affiché dans le bilan : type, niveau et spécialisation.
 func display_name() -> String:
+	if form != "":
+		return "%s (%s)" % [form_data(form)["name"], spec_data(spec)["name"]]
 	var txt: String = data["name"]
 	if tier > 1:
 		txt += " niv. %d" % tier
@@ -72,8 +96,9 @@ func rage_bonus() -> float:
 	for t in level.towers.values():
 		if t == self or not is_instance_valid(t) or t.data["attack"] != "support":
 			continue
-		if t.spec_val("rage", 0.0) > 0.0 and global_position.distance_to(t.global_position) <= t.range_px():
-			bonus = maxf(bonus, t.spec_val("rage", 0.0))
+		var rage: float = float(t.spec_val("rage", 0.0)) + float(t.form_val("rage", 0.0))
+		if rage > 0.0 and global_position.distance_to(t.global_position) <= t.range_px():
+			bonus = maxf(bonus, rage)
 	return bonus
 
 
@@ -139,10 +164,12 @@ func range_px() -> float:
 	var fixed: Variant = legendary("fixed_range")
 	if fixed != null:
 		return fixed
+	if form_val("global_range", false):
+		return GLOBAL_RANGE
 	var r: float = level.tower_range(type_id, cell) * (1.0 + relic_bonus("range"))
 	if tier >= 2:
 		r *= TowerTypes.TIER2_RANGE
-	r *= float(spec_val("range_x", 1.0))
+	r *= mod_x("range_x")
 	if Run.has_family("batisseurs", 2):
 		r *= 1.0 + Jokers.BATISSEURS_RANGE
 	if Run.has_duo("forteresse") and level.blocked_neighbors(cell) >= 3:
@@ -154,7 +181,7 @@ func range_px() -> float:
 func buff_value() -> float:
 	if jammed > 0.0:
 		return 0.0
-	return float(data.get("buff", 0.0)) * effect_mult() * float(spec_val("buff_x", 1.0))
+	return float(data.get("buff", 0.0)) * effect_mult() * mod_x("buff_x")
 
 
 ## La tour ne fait plus rien pendant "duration" secondes (pilleur, Colosse gelé).
@@ -175,6 +202,11 @@ func _process(delta: float) -> void:
 	if data["attack"] == "support":
 		queue_redraw()
 		return
+	var freeze: Variant = form_val("freeze")
+	if freeze != null:
+		freeze_timer -= delta
+		if freeze_timer <= 0.0 and _freeze(freeze[1]):
+			freeze_timer = freeze[0]
 	cooldown -= delta * _fire_rate()
 	if cooldown <= 0.0 and _attack():
 		cooldown = data["delay"]
@@ -194,7 +226,7 @@ func _fire_rate() -> float:
 				bonus += t.buff_value()
 			else:
 				bonus = maxf(bonus, t.buff_value())
-	rate *= (1.0 + bonus) * (1.0 + pack_bonus()) * float(spec_val("rate_x", 1.0))
+	rate *= (1.0 + bonus) * (1.0 + pack_bonus()) * mod_x("rate_x")
 	rate *= 1.0 + level.card_rate_bonus()  # cartes de bonus (Huile de lampe)
 	if Run.has_family("strateges", 2):
 		rate *= 1.0 + Jokers.STRATEGES_RATE
@@ -228,7 +260,7 @@ func pack_bonus() -> float:
 func _damage() -> float:
 	var dmg: float = data["damage"]
 	dmg *= (1.0 + relic_bonus("damage")) * float(legendary("damage_x", 1.0)) * Profile.damage_mult()
-	dmg *= tier_power() * float(spec_val("damage_x", 1.0)) * (1.0 + rage_bonus())
+	dmg *= tier_power() * mod_x("damage_x") * (1.0 + rage_bonus())
 	dmg *= 1.0 + level.card_damage_bonus()  # cartes de bonus (Pierre à aiguiser)
 	if Run.has_joker("cul_de_sac") and level.blocked_neighbors(cell) >= 3:
 		dmg *= 2.0
@@ -243,7 +275,7 @@ func _damage_mult() -> float:
 
 
 func _poison_dps() -> float:
-	return float(data["poison_dps"]) * _damage_mult() * effect_mult() * float(spec_val("poison_x", 1.0)) * (1.0 + rage_bonus())
+	return float(data["poison_dps"]) * _damage_mult() * effect_mult() * mod_x("poison_x") * (1.0 + rage_bonus())
 
 
 func _slow() -> Array:
@@ -257,7 +289,7 @@ func _slow() -> Array:
 
 
 func _splash_radius() -> float:
-	return float(data["splash_radius"]) * (1.5 if Run.has_joker("artilleur") else 1.0) * effect_mult() * float(spec_val("radius_x", 1.0))
+	return float(data["splash_radius"]) * (1.5 if Run.has_joker("artilleur") else 1.0) * effect_mult() * mod_x("radius_x")
 
 
 # --- Attaque -----------------------------------------------------------------
@@ -268,47 +300,39 @@ func _attack() -> bool:
 		return _attack_line()
 	match data["attack"]:
 		"single":
-			var target := _find_target()
-			if target == null:
+			var targets := _find_targets(int(form_val("multishot", 1)))
+			if targets.is_empty():
 				return false
-			_show_shot(target)
-			if spec_val("pierce", false):
-				# Perce-rangs : touche tout ce qui est sur la trajectoire, jusqu'à la portée
-				var end := global_position + (target.global_position - global_position).normalized() * range_px()
-				shot_target = end - global_position
-				for e in level.enemies.duplicate():
-					if e != target and is_instance_valid(e) and not e.dead \
-							and Geometry2D.get_closest_point_to_segment(e.global_position, global_position, end).distance_to(e.global_position) <= 18.0:
-						e.take_damage(_damage(), self)
-			var harpoon: Variant = spec_val("harpoon")
-			if harpoon != null:
-				target.apply_slow(harpoon[0], harpoon[1])
-			has_echo = false
-			if Run.has_joker("echo"):
-				var second := _closest_other(target)
-				if second:
-					has_echo = true
-					echo_target = second.global_position - global_position
-					second.take_damage(_damage() * (1.0 if Run.has_duo("arsenal") else ECHO_DAMAGE), self)
-			target.take_damage(_damage() * (float(data.get("air_damage", 1.0)) if target.flies() else 1.0), self)
+			extra_shots.clear()
+			_show_shot(targets[0])
+			for k in targets.size():
+				if k > 0:
+					extra_shots.append(targets[k].global_position - global_position)
+				_hit_single(targets[k], k == 0)
 		"splash":
-			var target := _find_target(data.get("min_range", 0.0))
-			if target == null:
+			var targets := _find_targets(int(form_val("multishot", 1)), data.get("min_range", 0.0))
+			if targets.is_empty():
 				return false
-			_show_shot(target)
-			var center := target.global_position
+			extra_shots.clear()
+			_show_shot(targets[0])
 			var fire: Variant = spec_val("fire")
-			for e in level.enemies.duplicate():
-				if is_instance_valid(e) and not e.dead and not e.flies() and e.global_position.distance_to(center) <= _splash_radius():
-					if fire != null:
-						e.apply_poison(fire[0] * _damage_mult() * tier_power(), fire[1], self)
-					e.take_damage(_damage(), self)
+			var air: bool = form_val("hits_air", false)
+			for k in targets.size():
+				var center: Vector2 = targets[k].global_position
+				if k > 0:
+					extra_shots.append(center - global_position)
+				for e in level.enemies.duplicate():
+					if is_instance_valid(e) and not e.dead and (air or not e.flies()) and e.global_position.distance_to(center) <= _splash_radius():
+						if fire != null:
+							e.apply_poison(fire[0] * _damage_mult() * tier_power(), fire[1], self)
+						e.take_damage(_damage(), self)
 		"aura":
 			var hit := false
 			var s := _slow()
 			for e in level.enemies.duplicate():
 				if _in_range(e):
 					e.apply_slow(s[0], s[1])
+					_make_brittle(e, s[1])
 					e.take_damage(_damage(), self)
 					hit = true
 			if not hit:
@@ -328,14 +352,95 @@ func _attack() -> bool:
 	return true
 
 
+## Un tir sur une cible unique (Arbalète, Baliste, Carabine), avec tous ses effets.
+## first : seul le premier tir d'une salve déclenche l'Écho.
+func _hit_single(target: Enemy, first: bool) -> void:
+	var dmg := _damage()
+	if spec_val("pierce", false) or form_val("pierce", false):
+		# Perce-rangs : touche tout ce qui est sur la trajectoire, jusqu'à la portée
+		var end := global_position + (target.global_position - global_position).normalized() * minf(range_px(), 900.0)
+		if first:
+			shot_target = end - global_position
+		for e in level.enemies.duplicate():
+			if e != target and is_instance_valid(e) and not e.dead \
+					and Geometry2D.get_closest_point_to_segment(e.global_position, global_position, end).distance_to(e.global_position) <= 18.0:
+				e.take_damage(dmg, self)
+	var harpoon: Variant = spec_val("harpoon")
+	if harpoon != null:
+		target.apply_slow(harpoon[0], harpoon[1])
+	var stun: float = form_val("stun", 0.0)
+	if stun > 0.0:
+		target.stun(stun)
+	if first:
+		has_echo = false
+		if Run.has_joker("echo"):
+			var second := _closest_other(target)
+			if second:
+				has_echo = true
+				echo_target = second.global_position - global_position
+				second.take_damage(dmg * (1.0 if Run.has_duo("arsenal") else ECHO_DAMAGE), self)
+	var chain: Variant = form_val("chain")
+	if chain != null:
+		# Lance-foudre : rebondit d'ennemi en ennemi
+		var hit := [target]
+		var from := target
+		for k in int(chain[0]):
+			var next := _closest_other(from, hit, CHAIN_RANGE)
+			if next == null:
+				break
+			hit.append(next)
+			extra_shots.append([from.global_position - global_position, next.global_position - global_position])
+			next.take_damage(dmg * float(chain[1]), self)
+			from = next
+	target.take_damage(dmg * (float(data.get("air_damage", 1.0)) if target.flies() else 1.0), self)
+	var execute: float = form_val("execute", 0.0)
+	if execute > 0.0 and is_instance_valid(target) and not target.dead and not target.is_boss() \
+			and target.hp <= target.max_hp * execute:
+		target.take_damage(target.hp + 1.0, self)
+
+
+## Cœur de l'hiver : gèle net tous les ennemis à portée. Renvoie vrai si au moins un est gelé.
+func _freeze(duration: float) -> bool:
+	var hit := false
+	for e in level.enemies:
+		if _in_range(e):
+			e.stun(duration * effect_mult())
+			hit = true
+	if hit:
+		shot_time = SHOT_DURATION * 4
+	return hit
+
+
+## Givre mordant : les ennemis touchés subissent plus de dégâts de toutes les tours.
+func _make_brittle(e: Enemy, duration: float) -> void:
+	var b: float = form_val("brittle", 0.0)
+	if b > 0.0:
+		e.brittle = maxf(e.brittle, b)
+		e.brittle_time = maxf(e.brittle_time, duration)
+
+
+## Peste ancienne : un ennemi empoisonné par cette tour meurt et contamine ses voisins.
+func spread_plague(where: Vector2) -> void:
+	var n: int = form_val("plague", 0)
+	if n <= 0:
+		return
+	var near := []
+	for e in level.enemies:
+		if is_instance_valid(e) and not e.dead and e.global_position.distance_to(where) <= PLAGUE_RANGE:
+			near.append(e)
+	near.sort_custom(func(a, b): return a.global_position.distance_to(where) < b.global_position.distance_to(where))
+	for k in mini(n, near.size()):
+		_poison(near[k])
+
+
 ## Empoisonne un ennemi (et le rend vulnérable avec la spécialisation Acide).
 func _poison(e: Enemy) -> void:
 	e.apply_poison(_poison_dps(), data["poison_time"], self)
 	if Run.has_duo("cryotoxine"):
 		e.apply_slow(Jokers.CRYOTOXINE_SLOW, data["poison_time"])
-	var acid: float = spec_val("acid", 0.0)
+	var acid: float = maxf(spec_val("acid", 0.0), form_val("acid", 0.0))
 	if acid > 0.0:
-		e.acid = acid
+		e.acid = maxf(e.acid, acid)
 
 
 ## Lance du Pharaon : touche tous les ennemis sur la ligne de tir.
@@ -352,6 +457,7 @@ func _attack_line() -> bool:
 			"aura":
 				var s := _slow()
 				e.apply_slow(s[0], s[1])
+				_make_brittle(e, s[1])
 				e.take_damage(_damage(), self)
 			"poison":
 				_poison(e)
@@ -373,7 +479,7 @@ func _in_line(e: Enemy) -> bool:
 
 ## Cœur du Colosse gelé : seuls les ennemis ralentis peuvent être visés.
 func _target_allowed(e: Enemy) -> bool:
-	if e.flies() and data["attack"] == "splash":
+	if e.flies() and data["attack"] == "splash" and not form_val("hits_air", false):
 		return false  # les obus ne touchent pas les ennemis volants
 	return not legendary("only_slowed", false) or e.slow_time > 0.0
 
@@ -387,10 +493,10 @@ func _in_range(e: Enemy, min_range := 0.0) -> bool:
 
 ## Vise l'ennemi à portée le plus proche de la sortie.
 ## Si prefer_healthy est vrai, préfère les ennemis qui ne sont pas encore empoisonnés.
-func _find_target(min_range := 0.0, prefer_healthy := false) -> Enemy:
+func _find_target(min_range := 0.0, prefer_healthy := false, exclude: Array = []) -> Enemy:
 	var best: Enemy = null
 	for e in level.enemies:
-		if not _in_range(e, min_range):
+		if not _in_range(e, min_range) or e in exclude:
 			continue
 		if best == null:
 			best = e
@@ -411,12 +517,23 @@ func _find_target(min_range := 0.0, prefer_healthy := false) -> Enemy:
 	return best
 
 
-## L'ennemi le plus proche d'une cible (pour le rebond de l'Écho).
-func _closest_other(target: Enemy) -> Enemy:
+## Jusqu'à n cibles différentes, dans l'ordre de préférence de la tour (salves des formes éveillées).
+func _find_targets(n: int, min_range := 0.0) -> Array:
+	var list := []
+	for k in n:
+		var t := _find_target(min_range, false, list)
+		if t == null:
+			break
+		list.append(t)
+	return list
+
+
+## L'ennemi le plus proche d'une cible (pour le rebond de l'Écho et du Lance-foudre).
+func _closest_other(target: Enemy, exclude: Array = [], max_d := ECHO_RANGE) -> Enemy:
 	var best: Enemy = null
-	var best_d := ECHO_RANGE
+	var best_d := max_d
 	for e in level.enemies:
-		if e == target or not is_instance_valid(e) or e.dead:
+		if e == target or e in exclude or not is_instance_valid(e) or e.dead:
 			continue
 		var d: float = e.global_position.distance_to(target.global_position)
 		if d <= best_d:
@@ -441,12 +558,21 @@ func _draw() -> void:
 		var flash := shot_time > 0.0
 		draw_rect(band, Color(1.0, 0.75, 0.2, 0.45 if flash else 0.14))
 		draw_rect(band, Color(1.0, 0.75, 0.2, 0.6), false, 1.5)
+	if form != "":
+		# Forme éveillée : halo doré qui pulse sous la tour
+		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 300.0)
+		draw_circle(Vector2.ZERO, s * 0.72, Color(1.0, 0.8, 0.3, 0.12 + 0.1 * pulse))
+		draw_arc(Vector2.ZERO, s * 0.72, 0.0, TAU, 32, Color(1.0, 0.85, 0.35, 0.55 + 0.35 * pulse), 2.0)
 	TowerArt.draw(self, type_id, color, aim, shot_time / SHOT_DURATION if shot_time > 0.0 else 0.0)
 	if data["attack"] == "support":
 		draw_arc(Vector2.ZERO, range_px(), 0.0, TAU, 48, Color(color, 0.25), 1.5)
 
-	# Niveau de la tour : un chevron doré par niveau au-dessus du premier
-	for k in tier - 1:
+	# Niveau de la tour : un chevron doré par niveau au-dessus du premier (l'éveil : un œil)
+	if form != "":
+		var eye := Vector2(s / 2 - 8, -s / 2 + 5)
+		draw_colored_polygon(PackedVector2Array([eye + Vector2(-7, 0), eye + Vector2(0, -4), eye + Vector2(7, 0), eye + Vector2(0, 4)]), Color("ffd54a"))
+		draw_circle(eye, 2.0, Color("5a3a10"))
+	for k in mini(tier, 3) - 1:
 		var x := s / 2 - 6 - k * 9
 		draw_colored_polygon(PackedVector2Array([Vector2(x - 4, -s / 2 + 7), Vector2(x, -s / 2 + 2), Vector2(x + 4, -s / 2 + 7)]), Color("ffd54a"))
 	if spec != "":
@@ -469,12 +595,19 @@ func _draw() -> void:
 			"single":
 				var w := 5.0 if type_id == "baliste" else 3.0
 				draw_line(Vector2.ZERO, shot_target, Color("ffe066"), w)
+				for x in extra_shots:
+					if x is Array:
+						draw_line(x[0], x[1], Color("bfe6ff"), 3.0)  # rebond du Lance-foudre
+					else:
+						draw_line(Vector2.ZERO, x, Color("ffe066"), w)
 				if has_echo:
 					draw_line(shot_target, echo_target, Color("ffe066", 0.6), 2.0)
 			"splash":
 				draw_circle(shot_target, _splash_radius(), Color(1.0, 0.55, 0.15, 0.35))
+				for x in extra_shots:
+					draw_circle(x, _splash_radius(), Color(1.0, 0.55, 0.15, 0.35))
 			"aura":
-				draw_circle(Vector2.ZERO, range_px(), Color(0.6, 0.9, 1.0, 0.25))
+				draw_circle(Vector2.ZERO, range_px(), Color(0.85, 0.97, 1.0, 0.45) if shot_time > SHOT_DURATION * 2 else Color(0.6, 0.9, 1.0, 0.25))
 			"poison":
 				draw_line(Vector2.ZERO, shot_target, Color("8fd14f"), 3.0)
 

@@ -21,7 +21,7 @@ const DATA := {
 	"cadence": {"name": "Cadence", "desc": "+1 % de vitesse de tir"},
 	"economie": {"name": "Économie", "desc": "+5 or au départ de chaque vague"},
 	"rempart": {"name": "Rempart", "desc": "+1 vie au départ de l'expédition"},
-	"chance": {"name": "Chance", "desc": "Jokers et reliques plus rares. À 10 pts, légendaires : 5 % des jokers, 8 % des reliques"},
+	"chance": {"name": "Chance", "desc": "Jokers et reliques plus rares, glyphes plus fréquents (à 10 pts : glyphes x2, légendaires plus courantes)"},
 	"preparation": {"name": "Préparation", "desc": "5 pts : une relique commune au départ. 10 pts : un emplacement de joker en plus"},
 	"forge": {"name": "Forge", "desc": "-3 % sur le coût des fusions de reliques"},
 }

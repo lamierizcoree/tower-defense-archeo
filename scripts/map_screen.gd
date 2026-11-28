@@ -123,8 +123,8 @@ func _draw() -> void:
 			draw_string(font, p + Vector2(10, 22 + k * 20), lines[k], HORIZONTAL_ALIGNMENT_LEFT, 270, 15 if k == 0 else 13, Color.WHITE)
 
 	# Pied de page : état de l'expédition
-	var footer := "Vies %d    Trésor %d    Score %d    Reliques %d/%d    Jokers (%d/%d) : %s" % [
-		Run.lives, Run.treasure, Run.score, Run.relics.size(), Relics.MAX_HELD, Run.jokers.size(), Profile.max_jokers(), _joker_names()]
+	var footer := "Vies %d    Trésor %d    Glyphes %d    Score %d    Reliques %d/%d    Jokers (%d/%d) : %s" % [
+		Run.lives, Run.treasure, Run.glyphs, Run.score, Run.relics.size(), Relics.MAX_HELD, Run.jokers.size(), Profile.max_jokers(), _joker_names()]
 	draw_string(font, Vector2(24, Grid.SCREEN.y - 48), footer, HORIZONTAL_ALIGNMENT_LEFT, Grid.SCREEN.x - 360, 15, Color.WHITE)
 	var syn := Jokers.active_synergies(Run.jokers)
 	var hint := "Clique sur un niveau entouré pour avancer."
