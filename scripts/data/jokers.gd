@@ -21,7 +21,8 @@ const MAUDIT_GOLD := 2.0         # Trésor maudit : or gagné x2
 const MAUDIT_HP := 1.25          # ... mais ennemis +25 % de PV
 const ARCHITECTE_WALLS := 10    # Architecte fou : 10 murs de plus au début de chaque niveau...
 const ARCHITECTE_TOWER := 1.5    # ... mais cartes de tour +50 %
-const BRIQUES_WALLS := 1         # Briques creuses : chaque carte de murs donne 1 mur de plus
+const BRIQUES_WALLS := 1         # Briques creuses : 1 mur de plus gagné après chaque vague
+const MOELLONS_WALLS := 3        # Tas de moellons : 3 murs de plus au début de chaque niveau
 ## Légendaires « à pacte » : un gros revirement contre une contrainte définitive (toute l'expédition).
 const DERNIER_CARRE_LIVES := 3     # Dernier carré : les vies tombent à 3 et ne remontent plus...
 const DERNIER_CARRE_DAMAGE := 1.5  # ... mais toutes les tours font +50 % de dégâts
@@ -43,7 +44,9 @@ const DATA := {
 	"pillard": {"name": "Pillard", "rarity": "commun", "family": "marchands",
 		"desc": "Chaque ennemi qui s'échappe vous rapporte 6 or."},
 	"briques": {"name": "Briques creuses", "rarity": "commun", "family": "batisseurs",
-		"desc": "Chaque carte de murs donne 1 mur de plus."},
+		"desc": "+1 mur gagné après chaque vague (4 au lieu de 3)."},
+	"moellons": {"name": "Tas de moellons", "rarity": "commun", "family": "batisseurs",
+		"desc": "3 murs de plus dans la réserve au début de chaque niveau (8 au lieu de 5)."},
 	"prime": {"name": "Prime de chasse", "rarity": "commun", "family": "marchands",
 		"desc": "+2 or pour chaque ennemi tué."},
 	"fondations": {"name": "Fondations", "rarity": "commun", "family": "batisseurs",

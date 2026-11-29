@@ -4,15 +4,17 @@ extends RefCounted
 ## on pioche une main dans son deck et on joue des cartes en payant leur prix en or.
 ##
 ## - Deck de DECK_SIZE cartes, construit au camp de base parmi les cartes débloquées.
-## - Main de départ : DRAW_START cartes, avec au moins une carte de tour et une carte de murs.
+## - Main de départ : DRAW_START cartes, avec au moins une carte de tour.
 ##   Puis DRAW_PER_WAVE cartes de plus après chaque vague. Main limitée à HAND_MAX.
 ## - Pioche vide : la défausse est remélangée et forme une nouvelle pioche.
-## - BASE_WALLS murs gratuits au début de chaque niveau ; les cartes de murs en ajoutent.
+## - Les murs ne sont pas des cartes : une réserve de BASE_WALLS murs au début de chaque niveau,
+##   puis WALLS_PER_WAVE murs de plus après chaque vague (jokers Tas de moellons, Briques creuses
+##   et Architecte fou). Un mur se retire et se repose à volonté, sans coût ; une tour posée
+##   sur un mur est définitive (ni revente, ni retrait du mur dessous).
 ## - Chaque carte s'améliore 2 fois au plus (MAX_LEVEL), pour toute l'expédition :
 ##   une amélioration après chaque victoire, et d'autres en sacrifiant une relique.
 ##
 ## Types de cartes :
-##   walls  : ajoute des murs à poser ("walls" par niveau d'amélioration)
 ##   tower  : pose une tour sur un mur ("tower" = identifiant dans tower_types.gd)
 ##   trap   : piège posé sur une case libre ; les ennemis qui passent dessus le déclenchent
 ##   curse  : malus pour les ennemis pendant quelques vagues
@@ -29,13 +31,13 @@ const DRAW_START := 5
 const DRAW_PER_WAVE := 3
 const HAND_MAX := 9
 const BASE_WALLS := 5
+const WALLS_PER_WAVE := 3
 const MAX_LEVEL := 2
 const MAX_COPIES := 6
 const TOWER_DISCOUNT := 0.7      # carte de tour améliorée 1 fois : 30 % moins chère
 const RELIC_ENGRAVE := 1         # amélioration gagnée en sacrifiant une relique
 
 const KINDS := {
-	"walls": {"name": "Construction", "color": Color("b08a5a")},
 	"tower": {"name": "Tour", "color": Color("6fa8dc")},
 	"trap": {"name": "Piège", "color": Color("e07b5a")},
 	"curse": {"name": "Malus ennemis", "color": Color("b07fd6")},
@@ -47,8 +49,6 @@ const KINDS := {
 ## Pour les cartes à durée, "waves" donne le nombre de vagues par niveau d'amélioration (0, 1, 2).
 ## camp = false : la carte ne se prend pas au camp (les torches arrivent avec le tombeau).
 const DATA := {
-	"murs": {"name": "Pierres taillées", "short": "Pierres", "kind": "walls", "cost": 3, "unlock": 0,
-		"walls": [3, 4, 5], "tags": ["murs"]},
 	"arbalete": {"name": "Arbalète", "kind": "tower", "tower": "arbalete", "unlock": 0},
 	"baliste": {"name": "Baliste", "kind": "tower", "tower": "baliste", "unlock": 0},
 	"mortier": {"name": "Mortier", "kind": "tower", "tower": "mortier", "unlock": 0},
@@ -76,8 +76,8 @@ const DATA := {
 
 ## Deck de départ, si le joueur n'en a pas construit (20 cartes).
 const DEFAULT_DECK := {
-	"murs": 6, "arbalete": 2, "carabine": 1, "givre": 2, "baliste": 1, "mortier": 1,
-	"alambic": 1, "totem": 1, "fournaise": 1, "bobine": 1, "pointes": 2, "lampe": 1,
+	"arbalete": 3, "carabine": 1, "givre": 2, "baliste": 2, "mortier": 2,
+	"alambic": 2, "totem": 1, "fournaise": 1, "bobine": 1, "pointes": 3, "lampe": 2,
 }
 
 
@@ -143,7 +143,7 @@ const TAG_NAMES := {
 	"tir": "Tir", "monocible": "Monocible", "multicible": "Multicible", "explosion": "Explosion",
 	"zone": "Zone", "gel": "Gel", "ralentit": "Ralentit", "poison": "Poison", "soutien": "Soutien",
 	"anti_air": "Anti-volants", "feu": "Feu", "ligne": "Ligne droite", "electrique": "Électrique",
-	"murs": "Murs", "piege": "Piège", "bonus": "Bonus", "malus": "Malus", "lumiere": "Lumière",
+	"piege": "Piège", "bonus": "Bonus", "malus": "Malus", "lumiere": "Lumière",
 }
 
 
@@ -187,8 +187,6 @@ static func describe(id: String, lvl: int) -> String:
 	var w := waves_of(id, lvl)
 	var dur := "%d vague%s" % [w, "s" if w > 1 else ""]
 	match c["kind"]:
-		"walls":
-			return "+%d murs à poser" % c["walls"][lvl]
 		"tower":
 			var t := TowerTypes.get_type(c["tower"])
 			var s: String = "Pose une tour %s sur un mur. %s." % [t["name"], t["desc"]]
@@ -220,8 +218,6 @@ static func upgrade_text(id: String, lvl: int) -> String:
 		return ""
 	var c: Dictionary = DATA[id]
 	match c["kind"]:
-		"walls":
-			return "+%d murs au lieu de +%d" % [c["walls"][lvl + 1], c["walls"][lvl]]
 		"tower":
 			return "30 % moins chère" if lvl == 0 else "La tour arrive au niveau 2"
 		"light":
@@ -250,20 +246,15 @@ static func is_unlocked(id: String, rank: int) -> bool:
 static func deck_problem(counts: Dictionary) -> String:
 	var total := 0
 	var towers := 0
-	var walls := 0
 	for id in counts:
 		var n: int = counts[id]
 		total += n
 		if kind_of(id) == "tower":
 			towers += n
-		elif kind_of(id) == "walls":
-			walls += n
 	if total != DECK_SIZE:
 		return "Le deck doit contenir %d cartes (%d pour l'instant)." % [DECK_SIZE, total]
 	if towers == 0:
 		return "Il faut au moins une carte de tour."
-	if walls == 0:
-		return "Il faut au moins une carte de murs."
 	return ""
 
 

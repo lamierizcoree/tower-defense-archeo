@@ -50,6 +50,10 @@ func load_profile() -> void:
 	for k in saved_deck:
 		if Cards.DATA.has(k):
 			deck[k] = int(saved_deck[k])
+	# Ancien deck avec des cartes qui n'existent plus (cartes de murs) : on complète
+	# avec des cartes du deck de départ pour retrouver 20 cartes.
+	if saved_deck.size() != deck.size() and not deck.is_empty():
+		_fill_deck()
 	alloc = {}
 	var saved_alloc: Dictionary = data.get("alloc", {})
 	for k in saved_alloc:
@@ -113,6 +117,23 @@ func mark_tutorial_done() -> void:
 
 func is_card_unlocked(id: String) -> bool:
 	return Cards.is_unlocked(id, rank)
+
+
+## Complète le deck jusqu'à Cards.DECK_SIZE avec les cartes du deck de départ.
+func _fill_deck() -> void:
+	var total := 0
+	for id in deck:
+		total += deck[id]
+	var ids := Cards.DEFAULT_DECK.keys()
+	var k := 0
+	var tries := 0
+	while total < Cards.DECK_SIZE and tries < 200:
+		var id: String = ids[k % ids.size()]
+		k += 1
+		tries += 1
+		if int(deck.get(id, 0)) < Cards.MAX_COPIES:
+			deck[id] = int(deck.get(id, 0)) + 1
+			total += 1
 
 
 ## Deck utilisé pour la prochaine expédition : celui construit au camp s'il est valable,

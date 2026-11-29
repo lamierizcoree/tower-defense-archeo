@@ -89,7 +89,7 @@ Chaque niveau ajoute **une nouvelle règle**, qui s'ajoute à celles des niveaux
 |---|---|---|
 | 1 | Élites errants | 1 ennemi sur 10 est un élite (cercle doré) : PV x2,5, coûte 1 vie de plus, rapporte double or et triple score |
 | 2 | Vents contraires | Ennemis +10 % de vitesse |
-| 3 | Fouilles coûteuses | Les cartes de murs coûtent 2 or de plus |
+| 3 | Carrière avare | 1 mur de moins gagné après chaque vague (2 au lieu de 3) |
 | 4 | Rivalité des ateliers | À partir de 3 tours identiques, ces tours tirent 20 % moins vite |
 | 5 | Bourse maigre | 25 % d'or en moins au début de chaque niveau |
 | 6 | Carrière épuisée | 20 murs au maximum par niveau |
@@ -189,7 +189,8 @@ Comme les reliques, les jokers ont 4 raretés. À chaque carte joker, les chance
 |---|---|---|
 | Commun | Maçon | Chaque mur ou rocher collé à une tour lui donne +12 de portée |
 | Commun | Pillard | Chaque ennemi qui s'échappe rapporte 6 or |
-| Commun | Briques creuses | Chaque carte de murs donne 1 mur de plus |
+| Commun | Briques creuses | +1 mur gagné après chaque vague (4 au lieu de 3) |
+| Commun | Tas de moellons | 3 murs de plus dans la réserve au début de chaque niveau (8 au lieu de 5) |
 | Commun | Prime de chasse | +2 or par ennemi tué |
 | Commun | Fondations | Cartes de tour 25 % moins chères |
 | Commun | Rempart | +2 vies au début de chaque niveau |
@@ -228,7 +229,7 @@ Chaque joker appartient à un **clan**. Avoir 2 puis 3 jokers d'un même clan do
 
 | Clan | Jokers | 2 jokers | 3 jokers |
 |---|---|---|---|
-| ■ Bâtisseurs | Maçon, Briques creuses, Fondations, Cul-de-sac, Architecte fou | Tours +10 % de portée | +6 % de dégâts par mur ou rocher collé à la tour |
+| ■ Bâtisseurs | Maçon, Briques creuses, Tas de moellons, Fondations, Cul-de-sac, Architecte fou | Tours +10 % de portée | +6 % de dégâts par mur ou rocher collé à la tour |
 | $ Marchands | Pillard, Prime de chasse, Butin de fouille, Long détour, Trésor maudit | +15 or au début de chaque niveau | 75 % de l'or restant devient du trésor (au lieu de 50 %) |
 | ⚗ Alchimistes | Venin glacé, Fiole instable, Givre éternel, Artilleur, Sablier ancien, Braises ardentes, Conduction glacée | Effets spéciaux +20 % | Ennemi ralenti et empoisonné : +25 % de dégâts subis |
 | ♜ Stratèges | Écho, Totems ancestraux, Esprit de meute, Écrin double, Rempart, Surtension | Tours +10 % de cadence | Niveau sans aucune fuite : +2 vies |
@@ -246,15 +247,15 @@ Chaque joker appartient à un **clan**. Avoir 2 puis 3 jokers d'un même clan do
 
 On ne pose plus les tours avec un budget libre : on joue des **cartes**, piochées dans un deck de 20 cartes, et chaque carte coûte de l'or selon sa puissance.
 
-- **Au début de chaque niveau** : tout le deck est mélangé, on pioche **5 cartes** (toujours au moins une carte de tour et une carte de murs) et on a **5 murs** à poser.
-- **Après chaque vague** : on pioche **3 cartes** de plus. La main contient 9 cartes au maximum (une carte piochée en trop part dans la défausse).
+- **Au début de chaque niveau** : tout le deck est mélangé, on pioche **5 cartes** (toujours au moins une carte de tour) et on a **5 murs** dans la réserve. L'or de départ est de 60 au 1er niveau, +5 par niveau.
+- **Après chaque vague** : on pioche **3 cartes** de plus et on gagne **3 murs**. La main contient 9 cartes au maximum (une carte piochée en trop part dans la défausse).
 - **Pioche vide** : la défausse est remélangée et forme une nouvelle pioche.
-- **Jouer une carte** : les cartes de murs, de malus et de bonus se jouent d'un clic. Les cartes de tour et de piège se choisissent, puis on clique sur un mur (tour) ou sur une case libre (piège). La carte jouée part dans la défausse.
-- Les murs ne coûtent plus d'or : on pose ceux de la réserve. Un mur retiré revient dans la réserve.
+- **Jouer une carte** : les cartes de malus et de bonus se jouent d'un clic. Les cartes de tour et de piège se choisissent, puis on clique sur un mur (tour) ou sur une case libre (piège). La carte jouée part dans la défausse.
+- **Les murs ne sont pas des cartes** : on pose ceux de la réserve, sans coût. Un mur retiré (clic droit) revient dans la réserve, autant de fois qu'on veut. Jokers : Tas de moellons (+3 au départ), Briques creuses (+1 par vague), Architecte fou (+10 au départ).
+- **Les tours sont définitives** : une tour posée ne se revend pas et son mur ne se retire plus.
 
 | Carte | Type | Prix | Effet | Amélioration 1 | Amélioration 2 | Rang |
 |---|---|---|---|---|---|---|
-| Pierres taillées | Construction | 3 | +3 murs | +4 murs | +5 murs | 0 |
 | Arbalète, Baliste, Mortier, Givre, Alambic, Totem, Carabine, Fournaise, Bobine | Tour | prix de la tour | Pose la tour sur un mur | 30 % moins chère | Arrive au niveau 2 | 0 |
 | Fosse à pieux | Piège | 8 | 30 dégâts à chaque ennemi qui passe, 1 vague | 40 dégâts, 2 vagues | 50 dégâts, 3 vagues | 0 |
 | Huile de lampe | Bonus tours | 10 | Tours +25 % de cadence, 1 vague | 2 vagues | 3 vagues | 0 |
@@ -265,7 +266,7 @@ On ne pose plus les tours avec un budget libre : on joue des **cartes**, pioché
 
 Un effet joué entre deux vagues compte à partir de la vague suivante ; joué pendant une vague, cette vague compte. Les ibis volent au-dessus des pièges. Chaque ennemi déclenche un piège une fois par vague.
 
-**Construire son deck** (camp de base, bouton « Deck de cartes ») : 20 cartes exactement, 6 exemplaires au plus par carte, au moins une carte de tour et une carte de murs. Les cartes se débloquent avec le rang d'archéologue (colonne « Rang »). Deck de départ : 6 Pierres taillées, 2 Arbalètes, 1 Carabine, 2 Givres, 1 Baliste, 1 Mortier, 1 Alambic, 1 Totem, 1 Fournaise, 1 Bobine, 2 Fosses à pieux, 1 Huile de lampe.
+**Construire son deck** (camp de base, bouton « Deck de cartes ») : 20 cartes exactement, 6 exemplaires au plus par carte, au moins une carte de tour. Les cartes se débloquent avec le rang d'archéologue (colonne « Rang »). Deck de départ : 3 Arbalètes, 1 Carabine, 2 Givres, 2 Balistes, 2 Mortiers, 2 Alambics, 1 Totem, 1 Fournaise, 1 Bobine, 3 Fosses à pieux, 2 Huiles de lampe. Un ancien deck sauvegardé avec des cartes de murs est complété avec des cartes du deck de départ.
 
 **Étiquettes (tags)** : chaque carte a des étiquettes (son type, sa tour, et ce qu'elle fait : Tir, Monocible, Multicible, Feu, Électrique, Gel, Ralentit, Poison, Explosion, Zone, Piège…). Les jokers et reliques liés à une mécanique demandent des étiquettes, et ne sont proposés (récompenses, marchand, atelier, événements) que si le deck de l'expédition les contient : pas d'Artilleur sans Mortier dans le deck, pas de Venin glacé sans Poison et sans rien qui Ralentit, pas de Cœur du Colosse gelé sans Givre. L'infobulle du joker indique ce qu'il demande. Les étiquettes sont dans `scripts/tower_types.gd` (tours) et `scripts/data/cards.gd` (autres cartes), les demandes dans le champ `needs` des jokers.
 
@@ -306,7 +307,7 @@ Clique sur une tour posée (ou survole-la et appuie sur **U**) pour ouvrir son m
 | Fournaise | Brasier : brûlure x2,5 | Comète : dégâts x1,4, boule 60 % plus large |
 | Bobine | Arc multiple : +1 cible (4) | Supraconducteur : dégâts x2 contre les ralentis ou gelés (au lieu de +30 %) |
 
-Revendre une tour rend la moitié de tout ce qu'elle a coûté (pose et améliorations). Les chiffres sont dans `scripts/tower_types.gd`.
+Une tour posée est définitive (pas de revente). Les chiffres sont dans `scripts/tower_types.gd`.
 
 ## Les sprites
 

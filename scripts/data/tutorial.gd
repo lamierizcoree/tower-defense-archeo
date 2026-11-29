@@ -3,7 +3,7 @@ extends RefCounted
 ## Le tutoriel : un petit niveau guidé. Au tout premier lancement, il démarre tout seul avec la
 ## première expédition (on peut le passer) ; ensuite, il ne se relance que depuis le camp de base.
 ## On y apprend à poser des murs, à lire le chemin des ennemis, à jouer des cartes
-## (murs et tours), à poser une relique jetable, à lancer une vague, puis comment construire son deck.
+## de tour, à poser une relique jetable, à lancer une vague, puis comment construire son deck.
 ##
 ## Chaque étape a un titre, un texte et une condition pour passer à la suivante :
 ##   "next"   : le joueur clique sur Suivant
@@ -19,10 +19,10 @@ const WAVES := [
 	{"enemies": ["eclaireur", "eclaireur", "rapide", "eclaireur", "rapide", "eclaireur", "rapide", "eclaireur"], "hp_mult": 0.9},
 ]
 ## Main de départ, puis les cartes piochées après la 1re vague (dans l'ordre).
-const HAND := ["murs", "arbalete", "givre", "murs", "lampe"]
-const NEXT_DRAWS := ["pointes", "arbalete", "murs"]
+const HAND := ["arbalete", "givre", "lampe", "baliste", "mortier"]
+const NEXT_DRAWS := ["pointes", "arbalete", "alambic"]
 ## Le reste du deck (pour qu'il fasse 20 cartes, comme un vrai deck).
-const REST := ["murs", "murs", "arbalete", "baliste", "givre", "mortier", "alambic", "totem", "carabine", "pointes", "lampe", "murs"]
+const REST := ["arbalete", "baliste", "givre", "mortier", "alambic", "totem", "carabine", "pointes", "lampe", "fournaise", "bobine", "glu"]
 
 const STEPS := [
 	{"title": "Bienvenue au chantier de fouilles !",
@@ -34,11 +34,11 @@ const STEPS := [
 	{"title": "2. Le chemin des ennemis",
 		"text": "Les ennemis prennent toujours le chemin le plus court. Plus le détour est long, plus ils restent sous le feu de tes tours.\nUn mur qui fermerait tout le passage est refusé : il reste toujours un chemin.\nClic droit sur un mur : il revient dans ta réserve.",
 		"until": "next"},
-	{"title": "3. Plus de murs avec une carte",
-		"text": "Tes actions viennent de ta main de cartes (sous la grille, ou à droite sur écran large). Chaque carte coûte de l'or.\nClique sur la carte Pierres taillées : +3 murs pour 3 or. Pose-les ensuite.",
-		"until": "wall_card"},
+	{"title": "3. Ta réserve de murs",
+		"text": "Les murs sont gratuits : tu en as 5 au début du niveau, et 3 de plus après chaque vague. Retire et repose-les autant que tu veux.\nTes tours, elles, sont définitives : une fois posée sur un mur, une tour ne se retire plus. Choisis bien sa place !",
+		"until": "next"},
 	{"title": "4. Pose une tour",
-		"text": "Clique sur la carte Arbalète (elle s'encadre en jaune), puis clique sur un de tes murs : la tour se pose dessus.\nChoisis un mur collé au chemin. Le cercle bleu montre la portée.",
+		"text": "Tes actions viennent de ta main de cartes (sous la grille, ou à droite sur écran large). Chaque carte coûte de l'or.\nClique sur la carte Arbalète (elle s'encadre en jaune), puis clique sur un de tes murs : la tour se pose dessus.\nChoisis un mur collé au chemin. Le cercle bleu montre la portée.",
 		"until": "tower"},
 	{"title": "5. Une deuxième tour",
 		"text": "Pose aussi le Givre : il ralentit tous les ennemis à sa portée, donc les autres tours tirent plus longtemps.\nSurvole une tour ou une carte pour voir ses chiffres.",
@@ -53,13 +53,13 @@ const STEPS := [
 		"text": "Les ennemis suivent les points. Si tu poses un mur pendant la vague, ils changent de chemin aussitôt.\nVitesse x2 accélère le jeu.",
 		"until": "wave_over"},
 	{"title": "8. De nouvelles cartes",
-		"text": "Après chaque vague, tu pioches 3 cartes. Les cartes jouées vont dans la défausse ; quand la pioche est vide, la défausse est remélangée.\nTu as pioché une Fosse à pieux : choisis-la, puis clique sur une case du chemin.",
+		"text": "Après chaque vague, tu pioches 3 cartes et tu gagnes 3 murs. Les cartes jouées vont dans la défausse ; quand la pioche est vide, la défausse est remélangée.\nTu as pioché une Fosse à pieux : choisis-la, puis clique sur une case du chemin.",
 		"until": "trap"},
 	{"title": "9. Améliorer une tour",
 		"text": "Clique sur une tour posée pour ouvrir son menu : le niveau 2 la renforce, le niveau 3 donne une spécialisation. Ça se paie en or.\nQuand tu es prêt, lance la dernière vague.",
 		"until": "level_over"},
 	{"title": "Bravo, le chantier est sauvé !",
-		"text": "Dernière chose : ton deck. Au camp de base, le bouton « Deck de cartes » permet de choisir tes 20 cartes :\n• au moins une carte de tour et une carte de murs, 6 exemplaires au plus par carte ;\n• de nouvelles cartes se débloquent avec ton rang d'archéologue ;\n• après chaque victoire, l'atelier améliore une carte (2 fois au plus) pour toute l'expédition.\nUn bon deck a assez de murs pour construire et des tours variées.",
+		"text": "Dernière chose : ton deck. Au camp de base, le bouton « Deck de cartes » permet de choisir tes 20 cartes :\n• au moins une carte de tour, 6 exemplaires au plus par carte ;\n• de nouvelles cartes se débloquent avec ton rang d'archéologue ;\n• après chaque victoire, l'atelier améliore une carte (2 fois au plus) pour toute l'expédition.\nUn bon deck a des tours variées et quelques effets pour les soutenir.",
 		"until": "end"},
 ]
 
@@ -85,8 +85,6 @@ static func done(step: int, lv: Node, start: Dictionary) -> bool:
 	match STEPS[step]["until"]:
 		"walls":
 			return lv.walls.size() >= 3
-		"wall_card":
-			return lv.cards_played.get("walls", 0) > int(start.get("walls_played", 0))
 		"tower":
 			return lv.towers.size() >= 1
 		"two_towers":
