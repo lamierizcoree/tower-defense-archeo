@@ -58,6 +58,14 @@ var spawn_turn := 0
 var wave_running := false
 var storm := false
 
+# Siège (mission spéciale, voir Levels.SIEGE_TIME) : un compte à rebours remplace les vagues.
+# Les renforts (une « vague » toutes les 30 s) s'enchaînent sans pause et une carte est livrée
+# dans la main à chaque renfort. Une vague de durée d'une carte = 30 s.
+var siege := false
+var siege_time := 0.0        # temps écoulé depuis le départ du siège
+var siege_interval := 1.0    # temps entre deux ennemis du renfort en cours
+var siege_cards := 0         # cartes livrées pendant le siège
+
 var gold := 0
 var gold_rest := 0.0   # morceaux d'or pas encore entiers (voir earn)
 var leaks := 0          # ennemis qui se sont échappés dans ce niveau (mission « aucune fuite »)
@@ -105,6 +113,7 @@ func _ready() -> void:
 		node = Run.current_node()
 		biome = Run.biome()
 	score_start = Run.score
+	siege = node["type"] == "siege"
 	layout = Levels.get_layout(node["layout"])
 	_load_layout()
 	if Run.tutorial:
@@ -123,7 +132,7 @@ func _ready() -> void:
 	_setup_deck()
 	_shift_dunes()
 	_refresh_paths()
-	_say("Joue tes cartes, puis lance la vague")
+	_say("Prépare ta défense, puis lance le siège" if siege else "Joue tes cartes, puis lance la vague")
 	projectiles = Projectiles.new()
 	add_child(projectiles)
 	var layer := CanvasLayer.new()
@@ -169,7 +178,9 @@ func _process(delta: float) -> void:
 	for fx in glyph_fx:
 		fx["t"] += delta / Engine.time_scale
 	glyph_fx = glyph_fx.filter(func(fx): return fx["t"] < GLYPH_FX_TIME)
-	if wave_running and not ended:
+	if wave_running and not ended and siege:
+		_siege_process(delta)
+	elif wave_running and not ended:
 		if not spawn_queue.is_empty():
 			spawn_timer -= delta
 			if spawn_timer <= 0.0:
@@ -192,6 +203,9 @@ func _start_wave() -> void:
 	wave_running = true
 	spawn_queue.assign(waves[wave_index]["enemies"])
 	spawn_timer = 0.0
+	if siege:
+		siege_time = 0.0
+		siege_interval = Levels.SIEGE_STEP / maxf(1.0, spawn_queue.size())
 	storm = _is_storm(wave_index)
 	gold += Profile.wave_gold()  # amélioration Économie
 	if Run.has_joker("detour"):
@@ -201,7 +215,8 @@ func _start_wave() -> void:
 		gold += bonus
 		_say("Vague %d ! Long détour : +%d or" % [wave_index + 1, bonus])
 	else:
-		_say("Vague %d !" % (wave_index + 1) + ("  Tempête de sable !" if storm else ""))
+		_say(("Le siège commence ! Tiens bon %s" % _clock(Levels.SIEGE_TIME)) if siege else
+			("Vague %d !" % (wave_index + 1) + ("  Tempête de sable !" if storm else "")))
 
 
 func _end_wave() -> void:
@@ -213,25 +228,95 @@ func _end_wave() -> void:
 		_say("Tutoriel terminé !", 99.0)
 		return
 	if wave_index >= waves.size() - 1:
-		ended = true
-		var kept := int(gold * (Jokers.MARCHANDS_TREASURE if Run.has_family("marchands", 3) else 0.5))
-		Run.treasure += kept
-		if Run.mission != "":
-			Run.mission_ok = _mission_ok()
-		var msg := "Niveau réussi ! +%d trésor" % kept
-		if leaks == 0 and Run.has_family("strateges", 3):
-			Run.lives += Jokers.STRATEGES_LIVES
-			msg += "  ·  Stratèges : +%d vies" % Jokers.STRATEGES_LIVES
-		if Run.mission != "":
-			msg += "  ·  mission " + ("réussie !" if Run.mission_ok else "ratée")
-		_say(msg, 99.0)
-		_make_summary(kept)
+		_level_cleared()
 		return
 	earn(WAVE_BONUS)
 	_tick_cards()
 	_shift_dunes()
 	var drawn := _draw_cards(Cards.DRAW_PER_WAVE)
 	_say("Vague terminée ! +%d or, %d carte%s piochée%s" % [WAVE_BONUS, drawn, "s" if drawn > 1 else "", "s" if drawn > 1 else ""])
+
+
+## Dernière vague finie (ou siège tenu) : trésor, mission, bilan.
+func _level_cleared() -> void:
+	ended = true
+	var kept := int(gold * (Jokers.MARCHANDS_TREASURE if Run.has_family("marchands", 3) else 0.5))
+	Run.treasure += kept
+	if Run.mission != "":
+		Run.mission_ok = _mission_ok()
+	var msg := "Niveau réussi ! +%d trésor" % kept
+	if leaks == 0 and Run.has_family("strateges", 3):
+		Run.lives += Jokers.STRATEGES_LIVES
+		msg += "  ·  Stratèges : +%d vies" % Jokers.STRATEGES_LIVES
+	if Run.mission != "":
+		msg += "  ·  mission " + ("réussie !" if Run.mission_ok else "ratée")
+	_say(msg, 99.0)
+	_make_summary(kept)
+
+
+# --- Siège (mission spéciale) ---------------------------------------------------
+
+## Pendant le siège : les ennemis arrivent en flux continu, un renfort et une carte
+## toutes les 30 s, jusqu'à la fin du compte à rebours.
+func _siege_process(delta: float) -> void:
+	siege_time += delta
+	if siege_time >= Levels.SIEGE_TIME:
+		_siege_won()
+		return
+	if not spawn_queue.is_empty():
+		spawn_timer -= delta
+		if spawn_timer <= 0.0:
+			_spawn_enemy(spawn_queue.pop_front())
+			spawn_timer += siege_interval
+	if wave_index < waves.size() - 1 and siege_time >= (wave_index + 1) * Levels.SIEGE_STEP:
+		_siege_step()
+	_check_traps()
+
+
+## Toutes les 30 s : nouveau renfort d'ennemis, et une carte livrée dans la main.
+## Les effets des cartes et les pièges perdent une « vague ».
+func _siege_step() -> void:
+	wave_index += 1
+	spawn_queue.append_array(waves[wave_index]["enemies"])
+	siege_interval = Levels.SIEGE_STEP / maxf(1.0, spawn_queue.size())
+	spawn_timer = minf(spawn_timer, siege_interval)
+	var was_storm := storm
+	storm = _is_storm(wave_index)
+	if storm != was_storm:
+		call_deferred("_update_seals")
+	gold += Profile.wave_gold()  # amélioration Économie
+	_tick_cards()
+	var before := hand.size()
+	_draw_cards(1)
+	siege_cards += 1
+	var text := "Livraison : "
+	if hand.size() > before:
+		text += Cards.get_card(_card_id(hand.size() - 1))["name"]
+	else:
+		text += "main pleine, carte défaussée"
+	_say(text + ("  ·  Tempête de sable !" if storm and not was_storm else ""), 3.0)
+
+
+## Fin du compte à rebours : les créatures encore là battent en retraite.
+func _siege_won() -> void:
+	spawn_queue.clear()
+	for e in enemies.duplicate():
+		_remove_enemy(e)
+	wave_running = false
+	storm = false
+	_update_seals()
+	_level_cleared()
+
+
+## Temps restant du siège.
+func siege_left() -> float:
+	return maxf(0.0, Levels.SIEGE_TIME - siege_time)
+
+
+## 245.3 -> « 4:05 ».
+static func _clock(seconds: float) -> String:
+	var s := int(ceil(seconds))
+	return "%d:%02d" % [s / 60, s % 60]
 
 
 func _is_storm(index: int) -> bool:
@@ -1402,7 +1487,7 @@ func _draw() -> void:
 
 
 func _draw_hud(font: Font) -> void:
-	var type_names := {"combat": "", "elite": "  ·  ÉLITE", "boss": "  ·  BOSS", "fouille": "  ·  FOUILLE"}
+	var type_names := {"combat": "", "elite": "  ·  ÉLITE", "boss": "  ·  BOSS", "fouille": "  ·  FOUILLE", "siege": "  ·  MISSION SPÉCIALE : SIÈGE"}
 	var title := "%s · %s%s" % [biome["name"], layout["name"], type_names[node["type"]]]
 	if Run.tutorial:
 		title = "Tutoriel · " + layout["name"]
@@ -1413,6 +1498,8 @@ func _draw_hud(font: Font) -> void:
 		title += "  ·  D%d" % Run.difficulty
 	draw_string(font, Vector2(12, 24), title, HORIZONTAL_ALIGNMENT_LEFT, 470, 17, Color.WHITE)
 	var stats := "Vies %d    Or %d    Vague %d/%d" % [Run.lives, gold, wave_index + 1, waves.size()]
+	if siege:
+		stats = "Vies %d    Or %d    ⌛ %s" % [Run.lives, gold, _clock(siege_left())]
 	if Engine.time_scale > 1.0:
 		stats += "    x2"
 	draw_string(font, Vector2(500, 24), stats, HORIZONTAL_ALIGNMENT_LEFT, 450, 17, Color.WHITE)
@@ -1430,7 +1517,14 @@ func _draw_hud(font: Font) -> void:
 		UI.glyph(self, at, size, 1.0 - k * k)
 
 	var line2 := ""
-	if not wave_running and wave_index < waves.size() - 1:
+	if siege and wave_running:
+		var next := (wave_index + 1) * Levels.SIEGE_STEP - siege_time
+		line2 = "Renfort %d/%d  ·  Restants %d" % [wave_index + 1, waves.size(), spawn_queue.size() + enemies.size()]
+		if wave_index < waves.size() - 1:
+			line2 = "Prochaine carte dans %d s  ·  " % int(ceil(next)) + line2
+	elif siege and not ended:
+		line2 = "Tiens %s · 1 carte toutes les 30 s · 1er renfort : %s" % [_clock(Levels.SIEGE_TIME), _describe_wave(0)]
+	elif not wave_running and wave_index < waves.size() - 1:
 		line2 = "Prochaine vague : " + _describe_wave(wave_index + 1)
 		if _is_storm(wave_index + 1):
 			line2 += "  ·  tempête"
@@ -1448,8 +1542,23 @@ func _draw_hud(font: Font) -> void:
 	var can_start := not wave_running and wave_index < waves.size() - 1 and not ended
 	var wb := _wave_button()
 	var sb := _speed_button()
-	UI.button(self, wb, "Vague ▶", wb.has_point(mouse), can_start, 15)
+	UI.button(self, wb, "Siège ▶" if siege else "Vague ▶", wb.has_point(mouse), can_start, 15)
+	if siege:
+		_draw_siege_bar()
 	UI.button(self, sb, "Vitesse x2" if Engine.time_scale == 1.0 else "Vitesse x1", sb.has_point(mouse), true, 12)
+
+
+## Siège : barre du compte à rebours au-dessus de la grille, avec un cran par livraison de carte.
+func _draw_siege_bar() -> void:
+	var r := Rect2(0, Grid.OFFSET.y - 6, Grid.COLS * Grid.CELL, 6)
+	draw_rect(r, Color(0, 0, 0, 0.35))
+	var left := siege_left() / Levels.SIEGE_TIME
+	var col := Color("ff6b4a") if siege_left() <= Levels.SIEGE_STEP else Color("ffb347")
+	draw_rect(Rect2(r.position, Vector2(r.size.x * left, r.size.y)), col)
+	var steps := int(Levels.SIEGE_TIME / Levels.SIEGE_STEP)
+	for k in range(1, steps):
+		var x := r.size.x * k / steps
+		draw_line(Vector2(x, r.position.y), Vector2(x, r.end.y), Color(0, 0, 0, 0.6), 2.0)
 
 
 ## Lancer la vague (comme Espace) et vitesse x2 (comme F), en haut à droite.
@@ -1743,7 +1852,12 @@ func _wave_panel(index: int) -> Array:
 			order.append(t)
 		counts[t] = counts.get(t, 0) + 1
 	var title := "Vague %d/%d : %d ennemis" % [index + 1, waves.size(), wave["enemies"].size()]
+	if siege:
+		title = "Renfort %d/%d : %d ennemis en 30 s" % [index + 1, waves.size(), wave["enemies"].size()]
 	var lines := [_line(title, 17, Color.WHITE)]
+	if siege:
+		lines.append(_line("Siège : les renforts s'enchaînent sans pause, une carte livrée à chacun", 13, Color("ffb347")))
+		lines.append(_line("Les effets de cartes et les pièges comptent 30 s par vague", 13, Color("ffb347")))
 	if _is_storm(index):
 		lines.append(_line("Tempête de sable : portée des tours -25 %", 13, Color("e0b070")))
 	if index == 0 and Run.has_joker("sablier"):
@@ -1929,6 +2043,7 @@ func _make_summary(treasure_kept: int) -> void:
 		"mission_ok": Run.mission_ok,
 		"synergies": Jokers.active_synergies(Run.jokers),
 		"glyphs": glyphs_found,
+		"siege_cards": siege_cards,
 	}
 
 
@@ -1939,7 +2054,7 @@ func _draw_summary() -> void:
 	overlay.draw_rect(Screen.visible_rect(), Color(0, 0, 0, 0.55))
 	overlay.draw_rect(p, Color("221d18"))
 	overlay.draw_rect(p, Color("ffd54a"), false, 2.0)
-	var title := "Niveau réussi !"
+	var title := "Siège tenu !" if siege else "Niveau réussi !"
 	overlay.draw_string(font, p.position + Vector2(0, 44), title, HORIZONTAL_ALIGNMENT_CENTER, p.size.x, 28, Color("ffe066"))
 	overlay.draw_string(font, p.position + Vector2(0, 72), "%s · %s" % [biome["name"], layout.get("name", "")], HORIZONTAL_ALIGNMENT_CENTER, p.size.x, 14, Color(1, 1, 1, 0.55))
 
@@ -1992,6 +2107,8 @@ func _draw_summary() -> void:
 	var notes := []
 	if summary["mission"] != "":
 		notes.append("Mission %s : %s" % ["réussie" if summary["mission_ok"] else "ratée", Missions.get_mission(summary["mission"])["desc"]])
+	if siege:
+		notes.append("Mission spéciale : %s tenues, %d cartes livrées, relique rare garantie" % [_clock(Levels.SIEGE_TIME), summary["siege_cards"]])
 	if summary["glyphs"] > 0:
 		notes.append("Glyphes d'éveil ramassés : %d (tu en as %d)" % [summary["glyphs"], Run.glyphs])
 	if not summary["synergies"].is_empty():
