@@ -26,7 +26,8 @@ const TIER2_COST := 0.6
 const TIER3_COST := 1.0
 
 ## Éveil (niveau 4, forme finale) : prix en or, en part du prix de la tour. Il faut en plus
-## dépenser un glyphe d'éveil la première fois pour chaque type de tour (voir Run.awakened).
+## dépenser un glyphe d'éveil la première fois pour chaque type de tour : ce premier éveil fixe
+## la forme de ce type pour tout le reste de l'expédition (voir Run.awakened).
 const AWAKEN_COST := 1.5
 
 const ORDER := ["arbalete", "baliste", "mortier", "givre", "alambic", "totem", "carabine"]

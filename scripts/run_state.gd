@@ -32,7 +32,10 @@ var codex_return := "res://scenes/hub.tscn"   # écran où revenir en quittant l
 var forge_free := false             # fusion offerte par le feu de camp
 var deck: Array = []                # cartes de l'expédition : {"id", "lvl"} (voir data/cards.gd)
 var glyphs := 0                     # glyphes d'éveil : lâchés par les élites et les boss
-var awakened: Array[String] = []    # types de tours dont la forme éveillée est débloquée (pour l'expédition)
+## Formes finales de l'expédition : type de tour -> forme choisie ("a" ou "b"). Le premier éveil
+## d'un type coûte un glyphe et fixe sa forme pour tout le reste de l'expédition : toutes les
+## tours de ce type qui s'éveillent ensuite prennent la même forme (une vraie spécialisation).
+var awakened := {}
 var tutorial := false               # le tutoriel est en cours (voir data/tutorial.gd)
 var _saved := {}                    # l'expédition mise de côté pendant le tutoriel
 ## Glyphes d'éveil : chance qu'un élite en lâche un (doublée au maximum de la stat Chance),

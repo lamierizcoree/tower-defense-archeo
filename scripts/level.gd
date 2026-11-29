@@ -806,7 +806,12 @@ func upgrade_cost(t: Tower) -> int:
 
 ## L'éveil de ce type de tour demande-t-il encore un glyphe (première fois dans l'expédition) ?
 func needs_glyph(t: Tower) -> bool:
-	return not (t.type_id in Run.awakened)
+	return not Run.awakened.has(t.type_id)
+
+
+## Forme finale déjà choisie pour ce type de tour dans l'expédition ("" si pas encore choisie).
+func locked_form(t: Tower) -> String:
+	return String(Run.awakened.get(t.type_id, ""))
 
 
 ## Améliore une tour. which = "next" pour le niveau 2, "a" ou "b" pour la spécialisation.
@@ -814,6 +819,8 @@ func _try_upgrade(t: Tower, which: String) -> void:
 	var cost := upgrade_cost(t)
 	if cost < 0:
 		return
+	if t.tier == 3 and locked_form(t) != "" and which != locked_form(t):
+		return  # la forme finale de ce type de tour est fixée pour l'expédition
 	if t.tier == 3 and needs_glyph(t) and Run.glyphs < 1:
 		_say("Il faut un glyphe d'éveil (lâché par les élites et les boss)", 3.0)
 		return
@@ -826,9 +833,12 @@ func _try_upgrade(t: Tower, which: String) -> void:
 	if t.tier == 4:
 		if needs_glyph(t):
 			Run.glyphs -= 1
-			Run.awakened.append(t.type_id)
-		t.form = which
-		_say("Éveil ! %s" % t.form_data(which)["name"], 3.0)
+			Run.awakened[t.type_id] = which   # choix définitif pour l'expédition
+			t.form = which
+			_say("Éveil ! %s (définitif)" % t.form_data(which)["name"], 4.0)
+		else:
+			t.form = which
+			_say("Éveil ! %s" % t.form_data(which)["name"], 3.0)
 	elif t.tier == 3:
 		t.spec = which
 		_say("%s : %s !" % [t.data["name"], t.spec_data(which)["name"]])
@@ -855,7 +865,7 @@ func _upgrade_height(t: Tower) -> float:
 		2:
 			return 194.0
 		3:
-			return 272.0
+			return 208.0 if locked_form(t) != "" else 272.0
 	return 134.0
 
 
@@ -870,6 +880,9 @@ func _upgrade_buttons(t: Tower) -> Array:
 		2, 3:
 			if t.tier == 3:
 				o.y += 30  # sous la ligne de la spécialisation
+				if locked_form(t) != "":
+					# forme finale déjà choisie pour ce type de tour : un seul bouton
+					return [[Rect2(o, Vector2(UPGRADE_W - 20, 56)), locked_form(t)]]
 			return [[Rect2(o, Vector2(UPGRADE_W - 20, 56)), "a"], [Rect2(o + Vector2(0, 64), Vector2(UPGRADE_W - 20, 56)), "b"]]
 	return []
 
@@ -892,6 +905,8 @@ func _draw_upgrade_menu(font: Font, t: Tower, mouse: Vector2) -> void:
 	overlay.draw_string(font, o + Vector2(58, 22), title, HORIZONTAL_ALIGNMENT_LEFT, UPGRADE_W - 66, 16, Color.WHITE)
 	var cost := upgrade_cost(t)
 	var hint: String = ["Améliorer (clic ailleurs pour fermer)", "Choisis une spécialisation", "Éveil : choisis la forme finale", "Forme finale"][mini(t.tier, 4) - 1]
+	if t.tier == 3 and locked_form(t) != "":
+		hint = "Éveil : forme fixée pour l'expédition"
 	overlay.draw_string(font, o + Vector2(58, 40), hint, HORIZONTAL_ALIGNMENT_LEFT, UPGRADE_W - 66, 12, Color(1, 1, 1, 0.55))
 	if t.tier >= 3:
 		overlay.draw_string(font, o + Vector2(10, 76), "Voie %s : %s" % [t.spec.to_upper(), t.spec_data(t.spec)["desc"]], HORIZONTAL_ALIGNMENT_LEFT, UPGRADE_W - 20, 13, gold_col)
@@ -905,17 +920,16 @@ func _draw_upgrade_menu(font: Font, t: Tower, mouse: Vector2) -> void:
 		# Prix de l'éveil : un glyphe la première fois pour ce type de tour, puis de l'or seulement
 		var g := needs_glyph(t)
 		var note: String
-		var note2 := "les suivantes ne coûteront que de l'or (pour l'expédition)"
+		var note2 := "Choix définitif pour toutes tes %ss de l'expédition" % t.data["name"]
 		var note_col := Color(1, 1, 1, 0.6)
 		if not g:
-			note = "Éveil des %ss déjà débloqué : il ne coûte que de l'or" % t.data["name"]
+			note = "Forme choisie au 1er éveil : plus que de l'or"
 			note2 = ""
 			note_col = Color("8fdc6a")
 		elif Run.glyphs > 0:
-			note = "1er éveil d'une %s : 1 glyphe (tu en as %d) ;" % [t.data["name"], Run.glyphs]
+			note = "1er éveil d'une %s : 1 glyphe (tu en as %d)." % [t.data["name"], Run.glyphs]
 		else:
 			note = "Il faut 1 glyphe d'éveil : les élites et les boss en lâchent"
-			note2 = ""
 			note_col = Color(1, 0.55, 0.45)
 		UI.glyph(overlay, o + Vector2(UPGRADE_W - 20, h - 24), 18.0, 1.0 if (not g or Run.glyphs > 0) else 0.4)
 		overlay.draw_string(font, o + Vector2(10, h - 28 if note2 != "" else h - 18), note, HORIZONTAL_ALIGNMENT_LEFT, UPGRADE_W - 44, 12, note_col)
