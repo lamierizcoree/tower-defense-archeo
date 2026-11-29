@@ -4,6 +4,7 @@ extends Node
 ##   Toucher bref       : clic gauche, quand on lève le doigt
 ##   Appui long (0,45 s) : clic droit (retirer un mur ou une tour, annuler une relique)
 ##                        et l'infobulle reste affichée sans rien choisir
+##   Lever le doigt     : l'infobulle disparaît (3 s au plus sinon, voir tips.gd)
 ## Le clic se fait au relâché pour qu'on puisse d'abord lire l'infobulle en laissant le doigt.
 ## Nécessite input_devices/pointing/emulate_mouse_from_touch=false (project.godot).
 
@@ -23,9 +24,11 @@ func _input(event: InputEvent) -> void:
 			start_pos = event.position
 			held = 0.0
 			long_done = false
+			Tips.finger_down()
 			_move(event.position)
 		elif not event.pressed and event.index == finger:
 			finger = -1
+			Tips.finger_up()
 			_move(event.position)
 			if not long_done:
 				_click(event.position, MOUSE_BUTTON_LEFT)

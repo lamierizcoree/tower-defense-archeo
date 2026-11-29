@@ -16,6 +16,7 @@ Run="*res://scripts/run_state.gd"
 Touch="*res://scripts/touch.gd"
 Fonts="*res://scripts/fonts.gd"
 Screen="*res://scripts/screen.gd"
+Tips="*res://scripts/tips.gd"
 
 [display]
 
