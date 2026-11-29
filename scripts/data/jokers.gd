@@ -22,6 +22,13 @@ const MAUDIT_HP := 1.25          # ... mais ennemis +25 % de PV
 const ARCHITECTE_WALLS := 10    # Architecte fou : 10 murs de plus au début de chaque niveau...
 const ARCHITECTE_TOWER := 1.5    # ... mais cartes de tour +50 %
 const BRIQUES_WALLS := 1         # Briques creuses : chaque carte de murs donne 1 mur de plus
+## Légendaires « à pacte » : un gros revirement contre une contrainte définitive (toute l'expédition).
+const DERNIER_CARRE_LIVES := 3     # Dernier carré : les vies tombent à 3 et ne remontent plus...
+const DERNIER_CARRE_DAMAGE := 1.5  # ... mais toutes les tours font +50 % de dégâts
+const PLANS_DRAW := 1              # Plans du maître : 1 carte de moins piochée après chaque vague
+const SEALED_TREASURE := 30        # joker gagné alors que les jokers sont scellés : revendu en trésor
+## Jokers qui scellent la main : plus aucun joker ne peut être ajouté, retiré ou échangé.
+const SEALING := ["pacte", "ermite"]
 
 const DATA := {
 	# --- Communs ---
@@ -68,6 +75,19 @@ const DATA := {
 		"desc": "Tout l'or gagné pendant les vagues est doublé, mais les ennemis ont 25 % de PV en plus."},
 	"architecte": {"name": "Architecte fou", "rarity": "legendaire", "family": "batisseurs",
 		"desc": "10 murs de plus au début de chaque niveau, mais les cartes de tour coûtent 50 % plus cher."},
+	# --- Légendaires à pacte : un revirement définitif, jusqu'à la fin de l'expédition ---
+	"pacte": {"name": "Pacte d'airain", "rarity": "legendaire", "family": "marchands", "pact": true,
+		"short": "Reliques indestructibles, mais jokers scellés jusqu'à la fin de l'expédition.",
+		"desc": "Tes reliques, actuelles et futures, deviennent indestructibles : elles reviennent dans ton sac après chaque niveau et aucun événement ne peut te les prendre. En échange, tes jokers sont scellés jusqu'à la fin de l'expédition (plus aucun ajout, retrait ni échange)."},
+	"dernier_carre": {"name": "Dernier carré", "rarity": "legendaire", "family": "strateges", "pact": true,
+		"short": "Tours +50 % de dégâts, mais vies à 3 et elles ne remontent plus jamais.",
+		"desc": "Toutes les tours font +50 % de dégâts. En échange, tes vies tombent à 3 et ne pourront plus jamais remonter."},
+	"plans": {"name": "Plans du maître", "rarity": "legendaire", "family": "batisseurs", "pact": true,
+		"short": "Deck au niveau max, mais l'atelier n'améliore plus rien et 1 carte de moins par vague.",
+		"desc": "Toutes les cartes de ton deck passent tout de suite au niveau maximum (★★), même les futures. En échange, l'atelier n'améliore plus rien et tu pioches 1 carte de moins après chaque vague."},
+	"ermite": {"name": "L'Ermite", "rarity": "legendaire", "family": "alchimistes", "pact": true,
+		"short": "Les 4 clans au palier 3, mais tes autres jokers partent et ta main est scellée.",
+		"desc": "Compte comme 3 jokers de chaque clan : les 4 synergies de palier 3 sont actives. En échange, tous tes autres jokers partent et ta main est scellée : plus jamais d'autre joker."},
 }
 
 ## --- Synergies -------------------------------------------------------------
@@ -121,6 +141,8 @@ static func family_of(id: String) -> String:
 
 
 static func family_count(held: Array, family: String) -> int:
+	if "ermite" in held:
+		return FAMILY_STEPS[-1]   # L'Ermite compte comme 3 jokers de chaque clan
 	var n := 0
 	for id in held:
 		if DATA.has(id) and DATA[id]["family"] == family:
@@ -181,6 +203,8 @@ static func active_synergies(held: Array) -> Array[String]:
 static func would_unlock(held: Array, id: String) -> String:
 	if id in held:
 		return ""
+	if id == "ermite":
+		return "les 4 clans au palier 3"
 	var after := held.duplicate()
 	after.append(id)
 	var parts := []
@@ -203,6 +227,16 @@ static func describe_family(family: String) -> String:
 ## Tours concernées par un joker (pour afficher leur image), ou [].
 static func towers_of(id: String) -> Array:
 	return DATA[id].get("towers", [])
+
+
+## Joker « à pacte » (légendaire à contrepartie définitive) ?
+static func is_pact(id: String) -> bool:
+	return DATA[id].get("pact", false)
+
+
+## Description courte (une ligne) : la même que desc, sauf pour les jokers à pacte.
+static func short_desc(id: String) -> String:
+	return DATA[id].get("short", DATA[id]["desc"])
 
 
 static func get_joker(id: String) -> Dictionary:

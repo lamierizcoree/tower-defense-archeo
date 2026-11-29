@@ -11,7 +11,12 @@ var biome_index := 0
 var map: Array = []                 # voir map_gen.gd
 var current := Vector2i(-1, -1)     # (étage, index) du niveau en cours ; -1 = au départ de la carte
 var visited: Array[Vector2i] = []   # niveaux déjà joués dans ce biome
-var lives := START_LIVES
+## Les vies. Avec le joker Dernier carré, elles ne peuvent plus jamais remonter.
+var lives := START_LIVES:
+	set(value):
+		if value > lives and has_joker("dernier_carre"):
+			value = lives
+		lives = value
 var jokers: Array[String] = []
 var relics: Array[String] = []     # inventaire de reliques (voir data/relics.gd)
 var score := 0
@@ -56,10 +61,10 @@ func new_run() -> void:
 	difficulty_unlocked_now = false
 	score_bonus = 0
 	biome_index = 0
+	jokers.clear()   # avant les vies : un Dernier carré de l'expédition d'avant ne doit plus compter
 	lives = START_LIVES + Profile.bonus_lives()
 	if Difficulty.has(difficulty, "vies"):
 		lives = maxi(1, lives - Difficulty.LIVES_MALUS)
-	jokers.clear()
 	relics.clear()
 	deck = Cards.build(Profile.deck_counts())
 	if Profile.starting_relic():
@@ -83,7 +88,7 @@ func _start_biome() -> void:
 	if biome().get("dark", false):
 		# Tombeau ancien : les archéologues sortent leurs torches
 		for i in Tomb.DECK_TORCHES:
-			deck.append({"id": "torche", "lvl": 0})
+			deck.append({"id": "torche", "lvl": Cards.MAX_LEVEL if has_joker("plans") else 0})
 
 
 ## Lance le tutoriel. L'expédition en cours est mise de côté et revient à la fin.
@@ -96,9 +101,9 @@ func start_tutorial(first_run := false) -> void:
 		var v = get(k)
 		_saved[k] = v.duplicate(true) if (v is Array or v is Dictionary) else v
 	tutorial = true
+	jokers.clear()
 	lives = 99
 	score = 0
-	jokers.clear()
 	relics.clear()
 	glyphs = 0
 	awakened.clear()
@@ -145,6 +150,62 @@ func biome() -> Dictionary:
 
 func has_joker(id: String) -> bool:
 	return id in jokers
+
+
+## Jokers scellés (Pacte d'airain, L'Ermite) : plus aucun ajout, retrait ni échange de joker.
+func jokers_sealed() -> bool:
+	for id in Jokers.SEALING:
+		if id in jokers:
+			return true
+	return false
+
+
+## Pacte d'airain : les reliques ne sont plus consommées et aucun événement ne peut les prendre.
+func relics_indestructible() -> bool:
+	return has_joker("pacte")
+
+
+## Ajoute un joker (à la place du joker n° replace si replace >= 0) et applique son effet
+## immédiat s'il en a un. Renvoie faux si les jokers sont scellés.
+func add_joker(id: String, replace := -1) -> bool:
+	if jokers_sealed() or (replace >= 0 and not can_remove_joker(replace)):
+		return false
+	if replace >= 0 and replace < jokers.size():
+		jokers[replace] = id
+	else:
+		jokers.append(id)
+	match id:
+		"ermite":
+			jokers.assign([id])   # tous les autres jokers partent
+		"dernier_carre":
+			lives = mini(lives, Jokers.DERNIER_CARRE_LIVES)
+		"plans":
+			for card in deck:
+				card["lvl"] = Cards.MAX_LEVEL
+	return true
+
+
+## Un joker à pacte est définitif : on ne peut ni le retirer ni le remplacer, et une main
+## scellée ne bouge plus du tout.
+func can_remove_joker(index: int) -> bool:
+	return index >= 0 and index < jokers.size() and not jokers_sealed() and not Jokers.is_pact(jokers[index])
+
+
+## Les jokers qui peuvent partir (index dans jokers).
+func removable_jokers() -> Array[int]:
+	var out: Array[int] = []
+	for i in jokers.size():
+		if can_remove_joker(i):
+			out.append(i)
+	return out
+
+
+## Retire le joker n° index. Renvoie faux s'il est définitif (pacte) ou si la main est scellée.
+func remove_joker(index: int) -> bool:
+	if not can_remove_joker(index):
+		return false
+	jokers.remove_at(index)
+	return true
 
 
 ## Clan de jokers au palier voulu (2 ou 3) ?
@@ -209,6 +270,9 @@ func gain_relic(min_rarity: String) -> String:
 
 ## Ajoute un joker d'une rareté donnée (ou la plus proche disponible).
 func gain_joker(rarity: String) -> String:
+	if jokers_sealed():
+		treasure += Jokers.SEALED_TREASURE
+		return "aucun joker (jokers scellés : +%d trésor)" % Jokers.SEALED_TREASURE
 	if jokers.size() >= Profile.max_jokers():
 		treasure += 30
 		return "aucun joker (main pleine : +30 trésor)"
@@ -226,7 +290,7 @@ func gain_joker(rarity: String) -> String:
 	if pool.is_empty():
 		return "aucun joker disponible"
 	var pick: String = pool[rng.randi_range(0, pool.size() - 1)]
-	jokers.append(pick)
+	add_joker(pick)
 	return Jokers.get_joker(pick)["name"]
 
 
@@ -266,6 +330,8 @@ func reward_done() -> void:
 
 ## Améliore une carte du deck (au plus Cards.MAX_LEVEL fois). Renvoie vrai si c'est fait.
 func upgrade_card(index: int) -> bool:
+	if has_joker("plans"):
+		return false
 	if index < 0 or index >= deck.size() or deck[index]["lvl"] >= Cards.MAX_LEVEL:
 		return false
 	deck[index]["lvl"] += 1

@@ -27,9 +27,9 @@ func _joker_rect(i: int) -> Rect2:
 
 func _options() -> Array:
 	return [
-		["Se reposer", "+%d vies" % REST_LIVES, true],
+		["Se reposer", "+%d vies" % REST_LIVES if not Run.has_joker("dernier_carre") else "Dernier carré : tes vies ne remontent plus", not Run.has_joker("dernier_carre")],
 		["Fouiller les environs", "+%d trésor" % SEARCH_TREASURE, true],
-		["Alléger le sac", "Retirer un joker pour faire de la place", not Run.jokers.is_empty()],
+		["Alléger le sac", "Retirer un joker pour faire de la place" if not Run.jokers_sealed() else "Tes jokers sont scellés", not Run.removable_jokers().is_empty()],
 		["Forger", "Une fusion de reliques offerte", _can_forge()],
 	]
 
@@ -53,9 +53,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if discarding:
 		for i in Run.jokers.size():
-			if _joker_rect(i).has_point(p):
+			if _joker_rect(i).has_point(p) and Run.can_remove_joker(i):
 				done = "%s retiré. Ton sac est plus léger." % Jokers.get_joker(Run.jokers[i])["name"]
-				Run.jokers.remove_at(i)
+				Run.remove_joker(i)
 				return
 		discarding = false
 		return
@@ -97,7 +97,7 @@ func _draw() -> void:
 		draw_string(font, Vector2(0, 270), "Clique sur le joker à retirer (ailleurs pour annuler)", HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 16, Color.WHITE)
 		for i in Run.jokers.size():
 			var r := _joker_rect(i)
-			var hot := r.has_point(mouse)
+			var hot := r.has_point(mouse) and Run.can_remove_joker(i)
 			draw_rect(r, Color(1, 1, 1, 0.14 if hot else 0.06))
 			draw_rect(r, Color("ff6b5a") if hot else Jokers.color_of(Run.jokers[i]), false, 2.0)
 			draw_string(font, r.position + Vector2(0, 38), Jokers.get_joker(Run.jokers[i])["name"], HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 14, Color.WHITE)

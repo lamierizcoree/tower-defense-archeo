@@ -107,7 +107,7 @@ func _draw_jokers(font: Font) -> void:
 	for i in ids.size():
 		var j := Jokers.get_joker(ids[i])
 		var fam: Dictionary = Jokers.FAMILIES[j["family"]]
-		_draw_row(font, i, Jokers.color_of(ids[i]), "%s  %s" % [j["name"], fam["symbol"]], Jokers.RARITY_NAMES[j["rarity"]], j["desc"])
+		_draw_row(font, i, Jokers.color_of(ids[i]), "%s  %s" % [j["name"], fam["symbol"]], Jokers.RARITY_NAMES[j["rarity"]], Jokers.short_desc(ids[i]))
 		var row := Rect2(20, ROW_TOP + i * row_h - 4, Grid.SCREEN.x - 40, row_h)
 		if row.has_point(mouse):
 			tip = ids[i]
