@@ -2,8 +2,11 @@ extends Node2D
 ## Le carnet de l'expédition : la liste de toutes les reliques et de tous les jokers (pouvoirs).
 ## Les reliques et jokers pas encore débloqués sont masqués, avec le rang qui les débloque.
 ## L'onglet Rangs montre la progression d'architecte (voir data/ranks.gd).
+## L'onglet Bestiaire montre les ennemis : « ? ? ? » tant qu'on ne les a jamais rencontrés,
+## sinon leur capacité spéciale ; toucher un ennemi ouvre sa fiche (voir bestiary.gd).
 
-const TABS := ["Reliques", "Jokers", "Synergies", "Rangs"]
+const TABS := ["Reliques", "Jokers", "Synergies", "Rangs", "Bestiaire"]
+const ENEMY_ICON := 46.0   # image de l'ennemi au bout de sa ligne
 const BTN_BACK := Rect2(20, 20, 120, 34)
 const ROW_TOP := 120.0
 const ROW_H := 52.0
@@ -15,6 +18,7 @@ const PAGER := Rect2(LIST_X, ROW_TOP + 10 * ROW_H + 6, LIST_W, 34)
 var tab := 0
 ## Une liste paginée (10 par page) avec ses filtres, par onglet (voir PagedList).
 var lists: Array = []
+var detail := ""   # bestiaire : ennemi dont la fiche est ouverte
 
 
 func _ready() -> void:
@@ -82,7 +86,32 @@ func _ready() -> void:
 		ranks.names["kind:" + k] = Ranks.KIND_NAMES[k]
 		ranks.colors["kind:" + k] = Ranks.KIND_COLORS[k]
 
-	lists = [relics, jokers, syn, ranks]
+	var beasts := PagedList.new(SIDE, PAGER, "ennemis")
+	beasts.groups = [["Biome", Biomes.LIST.map(func(b): return "bio:" + b["id"])],
+		["Type", ["_boss", "_flyer", "_special"]], ["Carnet", ["_seen", "_unseen"]]]
+	var beast_tags := {}
+	for id in EnemyTypes.ORDER:
+		var d := EnemyTypes.get_type(id)
+		var t: Array = EnemyTypes.biomes_of(id).map(func(b): return "bio:" + b)
+		if d.get("boss", false):
+			t.append("_boss")
+		if Profile.enemy_seen(id):
+			t.append("_seen")
+			if d.get("flies", false):
+				t.append("_flyer")
+			if EnemyTypes.has_special(id) and not d.get("boss", false):
+				t.append("_special")
+		else:
+			t.append("_unseen")
+		beast_tags[id] = t
+	beasts.set_items(EnemyTypes.ORDER.duplicate(), beast_tags)
+	for b in Biomes.LIST:
+		beasts.names["bio:" + b["id"]] = String(b["name"]).get_slice(" ", 0)   # « Tombeau » : tient dans le filtre
+		beasts.colors["bio:" + b["id"]] = b["colors"]["tile_a"]
+	beasts.names.merge({"_boss": "Boss", "_flyer": "Volants", "_special": "Capacité", "_seen": "Rencontrés",
+		"_unseen": "Inconnus"})
+
+	lists = [relics, jokers, syn, ranks, beasts]
 	tab = clampi(Run.codex_tab, 0, TABS.size() - 1)
 	for l in lists:
 		for r in Relics.RARITIES:
@@ -130,6 +159,14 @@ func _tab_rect(i: int) -> Rect2:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if detail != "":
+		# fiche d'un ennemi ouverte : le bouton, un toucher hors de la fiche ou Échap la ferment
+		var p0 := get_global_mouse_position()
+		if (event is InputEventKey and event.pressed and event.keycode in [KEY_ESCAPE, KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]) \
+			or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
+			and (Bestiary.button_rect().has_point(p0) or not Bestiary.panel_rect().has_point(p0))):
+			detail = ""
+		return
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		get_tree().change_scene_to_file(Run.codex_return)
 		return
@@ -143,6 +180,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	for i in TABS.size():
 		if _tab_rect(i).has_point(p):
 			tab = i
+			return
+	if tab == 4:
+		var ids: Array = lists[4].page_items()
+		for k in ids.size():
+			if _row_rect(k).has_point(p) and Profile.enemy_seen(ids[k]):
+				detail = ids[k]
 
 
 func _relic_ids() -> Array:
@@ -171,22 +214,26 @@ func _draw() -> void:
 		_draw_jokers(font)
 	elif tab == 2:
 		_draw_synergies(font)
-	else:
+	elif tab == 3:
 		_draw_ranks(font)
+	else:
+		_draw_bestiary(font)
+	if detail != "":
+		Bestiary.draw_card(self, detail, mouse, "Bestiaire", "", "Fermer")
 
 
 func _row_rect(k: int) -> Rect2:
 	return Rect2(LIST_X, ROW_TOP + k * ROW_H, LIST_W, ROW_H - 4)
 
 
-func _draw_row(font: Font, k: int, color: Color, title: String, label: String, desc: String, dim := false, towers: Array = []) -> void:
+func _draw_row(font: Font, k: int, color: Color, title: String, label: String, desc: String, dim := false, towers: Array = [], right := 0.0) -> void:
 	var r := _row_rect(k)
 	draw_rect(r, Color(1, 1, 1, 0.04 if k % 2 == 0 else 0.02))
 	draw_rect(Rect2(r.position, Vector2(5, r.size.y)), color if not dim else Color(color, 0.3))
 	var text_color := Color.WHITE if not dim else Color(1, 1, 1, 0.4)
 	draw_string(font, r.position + Vector2(14, 20), title, HORIZONTAL_ALIGNMENT_LEFT, 200, 15, text_color)
 	draw_string(font, r.position + Vector2(14, 38), label, HORIZONTAL_ALIGNMENT_LEFT, 200, 12, color if not dim else Color(color, 0.5))
-	var desc_w := LIST_W - 230.0 - towers.size() * 26.0 - 8.0
+	var desc_w := LIST_W - 230.0 - towers.size() * 26.0 - 8.0 - right
 	# texte plus petit s'il prend 3 lignes, pour rester dans la ligne
 	var size := 12 if font.get_multiline_string_size(desc, HORIZONTAL_ALIGNMENT_LEFT, desc_w, 12).y <= 36.0 else 11
 	draw_multiline_string(font, r.position + Vector2(222, 15 if size == 12 else 13), desc, HORIZONTAL_ALIGNMENT_LEFT, desc_w, size, 3, text_color if not dim else Color(1, 1, 1, 0.45))
@@ -275,4 +322,28 @@ func _draw_ranks(font: Font) -> void:
 	var foot := "Rang %d sur %d  ·  expérience = score gagné (primes si tu ne perds aucune vie)" % [Profile.rank, Ranks.max_rank()]
 	if prog[1] > 0:
 		foot += "  ·  prochain rang : %d / %d" % [prog[0], prog[1]]
+	draw_string(font, Vector2(0, Grid.SCREEN.y - 18), foot, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 13, Color(1, 1, 1, 0.55))
+
+
+## Le bestiaire : chaque ennemi, « ? ? ? » tant qu'il n'a jamais été rencontré.
+func _draw_bestiary(font: Font) -> void:
+	var mouse := get_global_mouse_position()
+	var ids: Array = lists[4].page_items()
+	for k in ids.size():
+		var id: String = ids[k]
+		var d := EnemyTypes.get_type(id)
+		var row := _row_rect(k)
+		var icon := Rect2(Vector2(row.end.x - ENEMY_ICON - 6.0, row.position.y + (row.size.y - ENEMY_ICON) / 2.0), Vector2(ENEMY_ICON, ENEMY_ICON))
+		if not Profile.enemy_seen(id):
+			_draw_row(font, k, d["color"], "? ? ?", Bestiary.kind_line(id),
+				"Pas encore rencontré. Sa fiche s'ouvrira la première fois qu'il apparaîtra.", true, [], ENEMY_ICON + 8.0)
+			Bestiary.draw_unknown(self, id, icon)
+			continue
+		var desc: String = d["ability"] if EnemyTypes.has_special(id) else d["lore"]
+		_draw_row(font, k, d["color"], EnemyTypes.title(id), Bestiary.kind_line(id), desc, false, [], ENEMY_ICON + 8.0)
+		Bestiary.draw_art(self, id, icon)
+		if detail == "" and row.has_point(mouse):
+			draw_rect(row, Color(1, 1, 1, 0.06))
+	var seen := EnemyTypes.ORDER.filter(func(id): return Profile.enemy_seen(id)).size()
+	var foot := "%d ennemis rencontrés sur %d  ·  touche un ennemi pour ouvrir sa fiche" % [seen, EnemyTypes.ORDER.size()]
 	draw_string(font, Vector2(0, Grid.SCREEN.y - 18), foot, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 13, Color(1, 1, 1, 0.55))

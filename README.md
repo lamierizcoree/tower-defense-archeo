@@ -37,6 +37,8 @@ Le jeu démarre au camp de base :
 - **Tutoriel** : au tout premier lancement, « Nouvelle expédition » commence par le tutoriel (bouton « Passer le tutoriel » à tout moment), puis l'expédition démarre directement. Ensuite, il ne se relance qu'à la main avec le bouton du camp (en bas à gauche). Un petit niveau guidé en 12 étapes : poser des murs, lire le chemin des ennemis, jouer des cartes (murs, tours, piège), poser une relique jetable, lancer une vague et améliorer une tour, puis construire son deck. Relancé à la main, une expédition en cours est mise de côté et reprend ensuite. Textes et étapes : `scripts/data/tutorial.gd`.
 - **Deck de cartes** : on choisit les cartes de son deck, 10 au départ et jusqu'à 15 avec le rang d'architecte (voir plus bas).
 - **Carnet des reliques et pouvoirs** : la liste de toutes les reliques et de tous les jokers. Les reliques pas encore débloquées sont masquées, avec le rang qui les débloque. Le carnet s'ouvre aussi depuis la carte (bouton en haut à droite).
+  - Onglet **Bestiaire** : tous les ennemis. Un ennemi jamais rencontré reste « ? ? ? » (avec sa silhouette) ; une fois croisé, on voit sa capacité spéciale, et le toucher ouvre sa fiche (image, description, capacité, chiffres). Les ennemis rencontrés sont gardés d'une partie à l'autre.
+  - Pendant un niveau, la **première fois** qu'un ennemi apparaît, sa fiche s'ouvre et le jeu se met en pause ; plusieurs nouveaux ennemis d'un coup = plusieurs fiches à la suite (bouton, Espace ou Entrée pour passer). Textes : `lore` et `ability` dans `scripts/data/enemy_types.gd`, fiche : `scripts/bestiary.gd`.
 - **Améliorations** : on répartit ses points d'amélioration.
 
 ### Progression
