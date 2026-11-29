@@ -2,14 +2,14 @@ extends Node
 ## Le profil du joueur, gardé d'une expédition à l'autre et sauvegardé sur le disque.
 ## Chargé automatiquement sous le nom « Profile » (voir project.godot).
 ##
-## - Chaque niveau réussi donne de l'expérience d'architecte, toutes expéditions confondues.
+## - Le score gagné en expédition donne de l'expérience d'architecte, toutes expéditions confondues.
 ##   Chaque rang d'architecte débloque une chose : tour, place dans le deck, joker, relique
 ##   ou carte (voir data/ranks.gd).
 ## - Le score cumulé donne des points d'amélioration (voir data/upgrades.gd).
 
 const SAVE_PATH := "user://profil.json"
 
-var xp := 0                   # expérience d'architecte (voir data/ranks.gd)
+var xp := 0                   # expérience d'architecte = score gagné (voir data/ranks.gd)
 var rank := 0                 # rang d'architecte, calculé à partir de xp
 var total_score := 0
 var best_score := 0
@@ -40,13 +40,8 @@ func load_profile() -> void:
 	if typeof(data) != TYPE_DICTIONARY:
 		return
 	bosses = data.get("bosses", {})
-	if data.has("xp"):
-		xp = int(data["xp"])
-	else:
-		# Ancien profil : « rank » comptait les niveaux réussis (rang d'archéologue).
-		xp = int(data.get("rank", 0)) * Ranks.XP_PER_LEVEL
-		for b in bosses:
-			xp += int(bosses[b]) * Ranks.XP_BOSS
+	# Ancien profil : le score cumulé devient l'expérience.
+	xp = int(data.get("xp", data.get("total_score", 0)))
 	rank = Ranks.rank_for_xp(xp)
 	total_score = int(data.get("total_score", 0))
 	best_score = int(data.get("best_score", 0))
@@ -123,13 +118,18 @@ func rank_progress() -> Array:
 	return [xp - Ranks.xp_for_rank(rank), Ranks.xp_cost(rank + 1)]
 
 
-## Appelé à chaque niveau réussi. Renvoie les rangs atteints (numéros, souvent aucun ou un seul).
-func level_cleared(boss_id := "") -> Array:
-	var before := rank
-	xp += Ranks.XP_PER_LEVEL
+## Appelé à chaque niveau réussi, avec le score gagné depuis le dernier compte (voir Run).
+## Renvoie les rangs atteints (numéros, souvent aucun ou un seul).
+func level_cleared(boss_id := "", score_gain := 0) -> Array:
 	if boss_id != "":
 		bosses[boss_id] = int(bosses.get(boss_id, 0)) + 1
-		xp += Ranks.XP_BOSS
+	return gain_xp(score_gain)
+
+
+## Ajoute de l'expérience d'architecte. Renvoie les rangs atteints.
+func gain_xp(amount: int) -> Array:
+	var before := rank
+	xp += maxi(0, amount)
 	rank = Ranks.rank_for_xp(xp)
 	if deck_size() != Ranks.deck_size(before) and not deck.is_empty():
 		_fit_deck()   # une place de plus : le deck construit au camp est complété

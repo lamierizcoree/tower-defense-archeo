@@ -41,7 +41,7 @@ Le jeu démarre au camp de base :
 
 ### Progression
 
-- **Rang d'architecte** (progression façon roguelike, `scripts/data/ranks.gd`) : au départ, on n'a que les tours de base sans élément (Arbalète, Baliste, Mortier, Carabine), la Fosse à pieux, l'Huile de lampe et un deck de **10 cartes**. Chaque niveau réussi donne 1 d'expérience (+2 pour un boss vaincu), toutes expéditions confondues. Chaque rang débloque **une** chose, en alternant : une tour spéciale, une place de plus dans le deck (jusqu'à 15), un joker spécial, une relique spéciale, une nouvelle carte. Les 3 premiers rangs coûtent 2 d'expérience, puis le coût monte de 1 tous les 3 rangs (219 au total, une quinzaine d'expéditions réussies). Le détail est dans le carnet (onglet « Rangs », ou clic sur la ligne du rang au camp). Une place de deck gagnée est remplie toute seule (tour spéciale débloquée d'abord).
+- **Rang d'architecte** (progression façon roguelike, `scripts/data/ranks.gd`) : au départ, on n'a que les tours de base sans élément (Arbalète, Baliste, Mortier, Carabine), la Fosse à pieux, l'Huile de lampe et un deck de **10 cartes**. L'expérience d'architecte, c'est le **score** gagné, toutes expéditions confondues (voir « Score » plus bas) : une belle expédition fait monter plus vite. Chaque rang débloque **une** chose, en alternant : une tour spéciale, une place de plus dans le deck (jusqu'à 15), un joker spécial, une relique spéciale, une nouvelle carte. Les 3 premiers rangs coûtent 2 000 de score, puis le coût monte de 1 000 tous les 3 rangs (219 000 au total ; une expédition complète rapporte environ 23 000, plus les primes). Réglages : `COST_UNIT`, `FIRST_COST`, `COST_EVERY` dans `scripts/data/ranks.gd`. Le détail est dans le carnet (onglet « Rangs », ou clic sur la ligne du rang au camp). Une place de deck gagnée est remplie toute seule (tour spéciale débloquée d'abord).
 
 | Rang | Déblocage | Rang | Déblocage |
 |---|---|---|---|
@@ -62,8 +62,9 @@ Le jeu démarre au camp de base :
 | 15 | Carte Bandelettes lourdes | 31 | Joker L'Ermite |
 | 16 | Tour Bobine | 32 | Relique Cœur du Colosse gelé |
 
-Les autres jokers et reliques sont disponibles dès le départ. Comme avant, un joker ou une relique n'est proposé que si le deck a les bonnes étiquettes (pas de joker de Givre sans Givre). Un ancien profil garde sa progression : ses niveaux réussis deviennent de l'expérience.
+Les autres jokers et reliques sont disponibles dès le départ. Comme avant, un joker ou une relique n'est proposé que si le deck a les bonnes étiquettes (pas de joker de Givre sans Givre). Un ancien profil garde sa progression : son score cumulé devient de l'expérience.
 
+- **Score (prime à l'efficacité)** : chaque ennemi tué rapporte ses points (x3 pour un élite). À la fin d'un niveau réussi : +100 par numéro de monde (100, 200, 300) ; **-5 % du score des ennemis du niveau par vie perdue** (au plus tout ce score) ; **+25 % si aucune vie perdue** ; et **+10 % par niveau sans vie perdue d'affilée** juste avant celui-ci (jusqu'à +100 %). Une vie perdue remet la série à zéro. Le bilan de fin de niveau détaille ce calcul. Réglages en haut de `scripts/run_state.gd` (`LIFE_LOST_PCT`, `PERFECT_PCT`, `STREAK_PCT`, `STREAK_MAX`).
 - **Points d'amélioration** : le score de chaque expédition s'ajoute au score cumulé, qui donne des points. Chaque point coûte plus cher que le précédent : les 4 premiers coûtent 1 000 de score (environ une expédition réussie), puis chaque point coûte 250 de plus que le précédent. On peut utiliser au plus 50 points, et les redistribuer librement entre deux expéditions.
 
 | Points | Score cumulé nécessaire | Environ (expéditions réussies) |

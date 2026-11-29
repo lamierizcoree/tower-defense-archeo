@@ -272,7 +272,7 @@ func _draw_ranks(font: Font) -> void:
 			desc = "À %d d'expérience (tu en as %d).  " % [Ranks.xp_for_rank(n), Profile.xp] + desc
 		_draw_row(font, k, Ranks.entry_color(n), ("✓ " if done else "") + Ranks.entry_title(n), label, desc, not done and n != Profile.rank + 1)
 	var prog := Profile.rank_progress()
-	var foot := "Rang %d sur %d  ·  +%d d'expérience par niveau réussi, +%d pour un boss vaincu" % [Profile.rank, Ranks.max_rank(), Ranks.XP_PER_LEVEL, Ranks.XP_BOSS]
+	var foot := "Rang %d sur %d  ·  expérience = score gagné (primes si tu ne perds aucune vie)" % [Profile.rank, Ranks.max_rank()]
 	if prog[1] > 0:
 		foot += "  ·  prochain rang : %d / %d" % [prog[0], prog[1]]
 	draw_string(font, Vector2(0, Grid.SCREEN.y - 18), foot, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 13, Color(1, 1, 1, 0.55))

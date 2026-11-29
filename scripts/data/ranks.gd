@@ -4,8 +4,9 @@ extends RefCounted
 ##
 ## - Au tout début, on n'a que les tours de base, sans élément (Arbalète, Baliste, Mortier,
 ##   Carabine), quelques cartes simples et un deck de START_DECK cartes.
-## - Chaque niveau réussi donne de l'expérience d'architecte (XP_PER_LEVEL, plus XP_BOSS pour
-##   un boss vaincu), toutes expéditions confondues.
+## - L'expérience d'architecte, c'est le score : chaque point de score gagné en expédition
+##   (ennemis tués, niveaux réussis, primes sans vie perdue, voir Run.level_score) compte,
+##   toutes expéditions confondues. Une belle expédition fait monter plus vite.
 ## - Chaque rang débloque UNE chose, dans l'ordre de TABLE : on alterne une tour spéciale,
 ##   une place de plus dans le deck (jusqu'à MAX_DECK), un joker spécial, une relique spéciale
 ##   et une nouvelle carte.
@@ -15,10 +16,9 @@ extends RefCounted
 ## Les jokers et reliques débloqués ne sont proposés que si le deck a les bonnes étiquettes
 ## (voir Cards.needs_met) : une relique de Givre n'apparaît pas sans Givre dans le deck.
 
-const XP_PER_LEVEL := 1        # expérience par niveau réussi
-const XP_BOSS := 2             # en plus pour un boss vaincu
-const FIRST_COST := 2          # expérience pour les premiers rangs (rangs 1 à 3)
-const COST_EVERY := 3          # le coût d'un rang monte de 1 tous les 3 rangs
+const COST_UNIT := 1000        # expérience (score) d'un « palier »
+const FIRST_COST := 2          # paliers pour les premiers rangs (rangs 1 à 3)
+const COST_EVERY := 3          # le coût d'un rang monte d'un palier tous les 3 rangs
 const START_DECK := 10         # taille du deck au départ
 const MAX_DECK := 15           # taille du deck une fois toutes les places débloquées
 
@@ -72,7 +72,7 @@ static func max_rank() -> int:
 
 ## Expérience pour passer du rang n - 1 au rang n (n commence à 1).
 static func xp_cost(n: int) -> int:
-	return FIRST_COST + floori((n - 1) / float(COST_EVERY))
+	return COST_UNIT * (FIRST_COST + floori((n - 1) / float(COST_EVERY)))
 
 
 ## Expérience totale pour atteindre le rang n.

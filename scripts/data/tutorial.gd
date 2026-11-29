@@ -60,7 +60,7 @@ const STEPS := [
 		"text": "Clique sur une tour posée pour ouvrir son menu : le niveau 2 la renforce, le niveau 3 donne une spécialisation. Ça se paie en or.\nQuand tu es prêt, lance la dernière vague.",
 		"until": "level_over"},
 	{"title": "Bravo, le chantier est sauvé !",
-		"text": "Dernière chose : ton deck. Au camp de base, le bouton « Deck de cartes » permet de choisir tes 10 cartes :\n• au moins une carte de tour, 6 exemplaires au plus par carte ;\n• chaque niveau réussi fait monter ton rang d'architecte : chaque rang débloque une tour spéciale (Givre, Alambic…), une place de plus dans le deck (15 au plus), un joker, une relique ou une carte ;\n• après chaque victoire, l'atelier améliore une carte (2 fois au plus) pour toute l'expédition.\nUn bon deck a des tours variées et quelques effets pour les soutenir.",
+		"text": "Dernière chose : ton deck. Au camp de base, le bouton « Deck de cartes » permet de choisir tes 10 cartes :\n• au moins une carte de tour, 6 exemplaires au plus par carte ;\n• ton score fait monter ton rang d'architecte (prime si tu finis un niveau sans perdre de vie, encore plus en série) : chaque rang débloque une tour spéciale (Givre, Alambic…), une place de plus dans le deck (15 au plus), un joker, une relique ou une carte ;\n• après chaque victoire, l'atelier améliore une carte (2 fois au plus) pour toute l'expédition.\nUn bon deck a des tours variées et quelques effets pour les soutenir.",
 		"until": "end"},
 ]
 

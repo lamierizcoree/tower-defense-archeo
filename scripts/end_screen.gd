@@ -41,7 +41,7 @@ func _draw() -> void:
 	var next := Profile.next_rank()
 	if next > 0:
 		var prog := Profile.rank_progress()
-		var text := "Rang %d dans %d niveau%s réussi%s : %s" % [next, prog[1] - prog[0], "x" if prog[1] - prog[0] > 1 else "", "s" if prog[1] - prog[0] > 1 else "", Ranks.entry_name(next)]
+		var text := "Rang %d dans %d de score : %s" % [next, prog[1] - prog[0], Ranks.entry_name(next)]
 		draw_string(font, Vector2(0, 530), text, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 16, Ranks.entry_color(next))
 	if Run.difficulty_unlocked_now:
 		var d := Profile.difficulty_unlocked
