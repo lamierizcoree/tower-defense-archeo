@@ -5,10 +5,102 @@ extends Node2D
 const TABS := ["Reliques", "Jokers", "Synergies"]
 const BTN_BACK := Rect2(20, 20, 120, 34)
 const ROW_TOP := 120.0
-const ROW_H := 39.0
-const ROW_BOTTOM := 700.0   # les lignes se resserrent si la liste est trop longue
+const ROW_H := 52.0
+const LIST_X := 214.0
+const LIST_W := 734.0
+const SIDE := Rect2(12, ROW_TOP, 194, 520)
+const PAGER := Rect2(LIST_X, ROW_TOP + 10 * ROW_H + 6, LIST_W, 34)
 
 var tab := 0
+## Une liste paginée (10 par page) avec ses filtres, par onglet (voir PagedList).
+var lists: Array = []
+
+
+func _ready() -> void:
+	var rarities := Relics.RARITIES.map(func(r): return "rar:" + r)
+	var towers := TowerTypes.ORDER.duplicate()
+
+	var relics := PagedList.new(SIDE, PAGER, "reliques")
+	relics.groups = [["Rareté", rarities], ["Bonus", Relics.STAT_KEYS.map(func(k): return "stat:" + k)],
+		["Tours", towers], ["Carnet", ["_unlocked", "_locked"]]]
+	var relic_tags := {}
+	for id in _relic_ids():
+		var r := Relics.get_relic(id)
+		var t := ["rar:" + r["rarity"]]
+		if Profile.is_relic_unlocked(id):
+			t.append("_unlocked")
+			for k in Relics.STAT_KEYS:
+				if r.has(k):
+					t.append("stat:" + k)
+			t.append_array(Relics.towers_of(id))
+		else:
+			t.append("_locked")
+		relic_tags[id] = t
+	relics.set_items(_relic_ids(), relic_tags)
+
+	var jokers := PagedList.new(SIDE, PAGER, "jokers")
+	jokers.groups = [["Rareté", rarities], ["Clan", Jokers.FAMILIES.keys().map(func(f): return "fam:" + f)],
+		["Élément", TowerTypes.ELEMENTS], ["Tours", towers], ["Spécial", ["_held", "_duo", "_paire", "_pact"]]]
+	var joker_ids := []
+	var joker_tags := {}
+	for rar in Jokers.RARITIES:
+		for id in Jokers.DATA:
+			if Jokers.rarity_of(id) == rar:
+				joker_ids.append(id)
+				joker_tags[id] = _joker_tags(id)
+	jokers.set_items(joker_ids, joker_tags)
+
+	var syn := PagedList.new(SIDE, PAGER, "synergies")
+	syn.groups = [["Type", ["_clan", "_paire"]], ["Clan", Jokers.FAMILIES.keys().map(func(f): return "fam:" + f)], ["Tours", towers]]
+	var syn_ids := []
+	var syn_tags := {}
+	for f in Jokers.FAMILIES:
+		syn_ids.append("fam:" + f)
+		syn_tags["fam:" + f] = ["_clan", "fam:" + f]
+	for d in Jokers.DUOS:
+		syn_ids.append("duo:" + d)
+		var t := ["_paire"]
+		for j in Jokers.DUOS[d]["jokers"]:
+			t.append("fam:" + Jokers.family_of(j))
+		t.append_array(Jokers.DUOS[d].get("towers", []))
+		syn_tags["duo:" + d] = t
+	syn.set_items(syn_ids, syn_tags)
+
+	lists = [relics, jokers, syn]
+	for l in lists:
+		for r in Relics.RARITIES:
+			l.names["rar:" + r] = (Relics.RARITY_NAMES if l == relics else Jokers.RARITY_NAMES)[r]
+			l.colors["rar:" + r] = Relics.RARITY_COLORS[r]
+		for k in Relics.STAT_KEYS:
+			l.names["stat:" + k] = Relics.STAT_NAMES[k].capitalize() if k != "effect" else "Effets"
+		for f in Jokers.FAMILIES:
+			l.names["fam:" + f] = Jokers.FAMILIES[f]["name"]
+			l.colors["fam:" + f] = Jokers.FAMILIES[f]["color"]
+		for t in TowerTypes.ORDER:
+			l.colors[t] = TowerTypes.get_type(t)["color"]
+		l.names.merge({"_unlocked": "Débloquées", "_locked": "À débloquer", "_held": "En main", "_duo": "Duo élém.",
+			"_paire": "Paire", "_pact": "Pacte", "_clan": "Clan"})
+
+
+func _joker_tags(id: String) -> Array:
+	var t := ["rar:" + Jokers.rarity_of(id), "fam:" + Jokers.family_of(id)]
+	for tw in Jokers.towers_of(id):
+		t.append(tw)
+		var e := TowerTypes.element_of(tw)
+		if e != "" and not e in t:
+			t.append(e)
+	for e in Jokers.elements_of(id):
+		if not e in t:
+			t.append(e)
+	if not Jokers.elements_of(id).is_empty():
+		t.append("_duo")
+	if Jokers.duo_of(id) != "":
+		t.append("_paire")
+	if Jokers.is_pact(id):
+		t.append("_pact")
+	if Run.codex_return.ends_with("map.tscn") and id in Run.jokers:
+		t.append("_held")
+	return t
 
 
 func _process(_delta: float) -> void:
@@ -22,9 +114,12 @@ func _tab_rect(i: int) -> Rect2:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		get_tree().change_scene_to_file(Run.codex_return)
-	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
 	var p := get_global_mouse_position()
+	if lists[tab].handle(event, p):
+		return
+	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+		return
 	if BTN_BACK.has_point(p):
 		get_tree().change_scene_to_file(Run.codex_return)
 	for i in TABS.size():
@@ -51,6 +146,7 @@ func _draw() -> void:
 		var r := _tab_rect(i)
 		UI.button(self, r, TABS[i], r.has_point(mouse) or i == tab, true, 15)
 
+	lists[tab].draw(self, mouse)
 	if tab == 0:
 		_draw_relics(font)
 	elif tab == 1:
@@ -59,58 +155,57 @@ func _draw() -> void:
 		_draw_synergies(font)
 
 
-var row_h := ROW_H
+func _row_rect(k: int) -> Rect2:
+	return Rect2(LIST_X, ROW_TOP + k * ROW_H, LIST_W, ROW_H - 4)
 
 
-func _draw_row(font: Font, i: int, color: Color, title: String, label: String, desc: String, dim := false, towers: Array = []) -> void:
-	var y := ROW_TOP + i * row_h
-	if i % 2 == 0:
-		draw_rect(Rect2(20, y - 4, Grid.SCREEN.x - 40, row_h), Color(1, 1, 1, 0.03))
-	draw_circle(Vector2(40, y + 15), 7.0, color if not dim else Color(color, 0.3))
+func _draw_row(font: Font, k: int, color: Color, title: String, label: String, desc: String, dim := false, towers: Array = []) -> void:
+	var r := _row_rect(k)
+	draw_rect(r, Color(1, 1, 1, 0.04 if k % 2 == 0 else 0.02))
+	draw_rect(Rect2(r.position, Vector2(5, r.size.y)), color if not dim else Color(color, 0.3))
 	var text_color := Color.WHITE if not dim else Color(1, 1, 1, 0.4)
-	draw_string(font, Vector2(56, y + 20), title, HORIZONTAL_ALIGNMENT_LEFT, 230, 15, text_color)
-	draw_string(font, Vector2(290, y + 20), label, HORIZONTAL_ALIGNMENT_LEFT, 110, 12, color if not dim else Color(color, 0.5))
-	var desc_w := 530.0 - towers.size() * 26.0
-	draw_multiline_string(font, Vector2(405, y + 12), desc, HORIZONTAL_ALIGNMENT_LEFT, desc_w, 12, 2, text_color if not dim else Color(1, 1, 1, 0.45))
+	draw_string(font, r.position + Vector2(14, 20), title, HORIZONTAL_ALIGNMENT_LEFT, 200, 15, text_color)
+	draw_string(font, r.position + Vector2(14, 38), label, HORIZONTAL_ALIGNMENT_LEFT, 200, 12, color if not dim else Color(color, 0.5))
+	var desc_w := LIST_W - 230.0 - towers.size() * 26.0 - 8.0
+	# texte plus petit s'il prend 3 lignes, pour rester dans la ligne
+	var size := 12 if font.get_multiline_string_size(desc, HORIZONTAL_ALIGNMENT_LEFT, desc_w, 12).y <= 36.0 else 11
+	draw_multiline_string(font, r.position + Vector2(222, 15 if size == 12 else 13), desc, HORIZONTAL_ALIGNMENT_LEFT, desc_w, size, 3, text_color if not dim else Color(1, 1, 1, 0.45))
 	if not towers.is_empty() and not dim:
 		# images des tours concernées, au bout de la ligne
-		TowerArt.draw_icon_row(self, towers, Vector2(935 - towers.size() * 13.0, y + 14), 22.0)
+		TowerArt.draw_icon_row(self, towers, Vector2(r.end.x - 8 - towers.size() * 13.0, r.position.y + r.size.y / 2), 22.0)
 
 
 func _draw_relics(font: Font) -> void:
-	var ids := _relic_ids()
-	row_h = minf(ROW_H, (ROW_BOTTOM - ROW_TOP) / ids.size())
 	var unlocked := 0
-	for i in ids.size():
-		var id: String = ids[i]
+	for id in lists[0].items:
+		if Profile.is_relic_unlocked(id):
+			unlocked += 1
+	var ids: Array = lists[0].page_items()
+	for k in ids.size():
+		var id: String = ids[k]
 		var r := Relics.get_relic(id)
 		var color: Color = Relics.RARITY_COLORS[r["rarity"]]
 		var label: String = Relics.RARITY_NAMES[r["rarity"]]
 		if Profile.is_relic_unlocked(id):
-			unlocked += 1
-			_draw_row(font, i, color, r["name"], label, Relics.describe_short(id), false, Relics.towers_of(id))
+			_draw_row(font, k, color, r["name"], label, Relics.describe_short(id), false, Relics.towers_of(id))
 		else:
-			_draw_row(font, i, color, "? ? ?", label, "Se débloque au rang d'archéologue %d (tu es au rang %d)." % [r["unlock"], Profile.rank], true)
-	var foot := "%d reliques débloquées sur %d  ·  1 relique par tour (2 avec Écrin double), une seule légendaire" % [unlocked, ids.size()]
+			_draw_row(font, k, color, "? ? ?", label, "Se débloque au rang d'archéologue %d (tu es au rang %d)." % [r["unlock"], Profile.rank], true)
+	var foot := "%d reliques débloquées sur %d  ·  1 relique par tour (2 avec Écrin double), une seule légendaire" % [unlocked, lists[0].items.size()]
 	draw_string(font, Vector2(0, Grid.SCREEN.y - 18), foot, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 13, Color(1, 1, 1, 0.55))
 
 
 func _draw_jokers(font: Font) -> void:
 	var mouse := get_global_mouse_position()
 	var tip := ""
-	var ids := []
-	for rar in Jokers.RARITIES:
-		for id in Jokers.DATA:
-			if Jokers.rarity_of(id) == rar:
-				ids.append(id)
-	row_h = minf(ROW_H, (ROW_BOTTOM - ROW_TOP) / ids.size())
-	for i in ids.size():
-		var j := Jokers.get_joker(ids[i])
+	var ids: Array = lists[1].page_items()
+	for k in ids.size():
+		var j := Jokers.get_joker(ids[k])
 		var fam: Dictionary = Jokers.FAMILIES[j["family"]]
-		_draw_row(font, i, Jokers.color_of(ids[i]), "%s  %s" % [j["name"], fam["symbol"]], Jokers.RARITY_NAMES[j["rarity"]], Jokers.short_desc(ids[i]))
-		var row := Rect2(20, ROW_TOP + i * row_h - 4, Grid.SCREEN.x - 40, row_h)
+		var label := "%s  ·  %s %s" % [Jokers.RARITY_NAMES[j["rarity"]], fam["symbol"], fam["name"]]
+		_draw_row(font, k, Jokers.color_of(ids[k]), j["name"], label, Jokers.short_desc(ids[k]), false, Jokers.towers_of(ids[k]))
+		var row := _row_rect(k)
 		if row.has_point(mouse):
-			tip = ids[i]
+			tip = ids[k]
 			draw_rect(row, Color(1, 1, 1, 0.06))
 	var foot := "Les jokers changent une règle du jeu pour toute l'expédition. Tu peux en garder %d. Survole un joker pour le détail." % Profile.max_jokers()
 	draw_string(font, Vector2(0, Grid.SCREEN.y - 18), foot, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 13, Color(1, 1, 1, 0.55))
@@ -118,25 +213,24 @@ func _draw_jokers(font: Font) -> void:
 		UI.joker_tip(self, tip, mouse, Run.jokers if Run.codex_return.ends_with("map.tscn") else null)
 
 
-## Les clans de jokers (bonus à 2 et 3 jokers) et les paires.
+## Les clans de jokers (bonus à 2 et 3 jokers) et les paires : une ligne chacun.
 func _draw_synergies(font: Font) -> void:
-	var rows := []
-	for f in Jokers.FAMILIES:
-		var fam: Dictionary = Jokers.FAMILIES[f]
-		var members := []
-		for id in Jokers.DATA:
-			if Jokers.family_of(id) == f:
-				members.append(Jokers.get_joker(id)["name"])
-		rows.append([fam["color"], "%s %s" % [fam["symbol"], fam["name"]], "Clan", ", ".join(members), []])
-		rows.append([fam["color"], "", "2 jokers", fam["bonus"][2], []])
-		rows.append([fam["color"], "", "3 jokers", fam["bonus"][3], []])
-	for d in Jokers.DUOS:
-		var duo: Dictionary = Jokers.DUOS[d]
-		var a: String = Jokers.get_joker(duo["jokers"][0])["name"]
-		var b: String = Jokers.get_joker(duo["jokers"][1])["name"]
-		rows.append([Color("ff9f6b"), "Paire " + duo["name"], "Paire", "%s + %s : %s" % [a, b, duo["desc"]], duo.get("towers", [])])
-	row_h = minf(ROW_H, (ROW_BOTTOM - ROW_TOP) / rows.size())
-	for i in rows.size():
-		_draw_row(font, i, rows[i][0], rows[i][1], rows[i][2], rows[i][3], false, rows[i][4])
+	var ids: Array = lists[2].page_items()
+	for k in ids.size():
+		var key: String = ids[k]
+		if key.begins_with("fam:"):
+			var f := key.substr(4)
+			var fam: Dictionary = Jokers.FAMILIES[f]
+			var members := []
+			for id in Jokers.DATA:
+				if Jokers.family_of(id) == f:
+					members.append(Jokers.get_joker(id)["name"])
+			var desc := "2 jokers : %s\n3 jokers : %s" % [fam["bonus"][2], fam["bonus"][3]]
+			_draw_row(font, k, fam["color"], "%s %s" % [fam["symbol"], fam["name"]], "Clan  ·  %d jokers" % members.size(), desc)
+		else:
+			var duo: Dictionary = Jokers.DUOS[key.substr(4)]
+			var a: String = Jokers.get_joker(duo["jokers"][0])["name"]
+			var b: String = Jokers.get_joker(duo["jokers"][1])["name"]
+			_draw_row(font, k, Color("ff9f6b"), "Paire " + duo["name"], "Paire", "%s + %s : %s" % [a, b, duo["desc"]], false, duo.get("towers", []))
 	var foot := "Avoir plusieurs jokers d'un même clan, ou les deux jokers d'une paire, débloque un bonus en plus."
 	draw_string(font, Vector2(0, Grid.SCREEN.y - 18), foot, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 13, Color(1, 1, 1, 0.55))
