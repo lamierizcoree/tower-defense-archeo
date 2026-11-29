@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- Chauve-souris du tombeau : vue de dessus, ailes membraneuses déployées, tête vers la droite (pivote). -->
+  <defs>
+    <linearGradient id="w" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2c2236"/><stop offset="1" stop-color="#5a4870"/></linearGradient>
+    <radialGradient id="b" cx="0.4" cy="0.35" r="0.8"><stop offset="0" stop-color="#7a6690"/><stop offset="1" stop-color="#352a42"/></radialGradient>
+  </defs>
+  <g stroke="#140e1a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M36 27 L30 4 L24 10 L18 6 L14 14 L8 12 L10 22 L26 30 Z" fill="url(#w)"/>
+    <path d="M36 37 L30 60 L24 54 L18 58 L14 50 L8 52 L10 42 L26 34 Z" fill="url(#w)"/>
+    <path d="M33 26 L24 10 M30 28 L14 14 M33 38 L24 54 M30 36 L14 50" stroke="#8a76a2" stroke-width="0.9" fill="none"/>
+    <ellipse cx="30" cy="32" rx="10" ry="7" fill="url(#b)"/>
+    <circle cx="42" cy="32" r="6" fill="url(#b)"/>
+    <path d="M44 27 L49 23 L47 29 Z M44 37 L49 41 L47 35 Z" fill="#4a3a5c"/>
+    <path d="M47 30 L52 32 L47 34" fill="none" stroke="#e8e0d0" stroke-width="1"/>
+    <circle cx="45" cy="29.5" r="1.4" fill="#ffd23a" stroke="none"/>
+    <circle cx="45" cy="34.5" r="1.4" fill="#ffd23a" stroke="none"/>
+  </g>
+</svg>

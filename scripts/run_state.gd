@@ -76,6 +76,10 @@ func _start_biome() -> void:
 	map = MapGen.generate(rng, biome_index)
 	current = Vector2i(-1, -1)
 	visited.clear()
+	if biome().get("dark", false):
+		# Tombeau ancien : les archéologues sortent leurs torches
+		for i in Tomb.DECK_TORCHES:
+			deck.append({"id": "torche", "lvl": 0})
 
 
 ## Lance le tutoriel. L'expédition en cours est mise de côté et revient à la fin.

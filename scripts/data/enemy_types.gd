@@ -9,6 +9,7 @@ extends RefCounted
 ## heal = part des PV max rendue chaque seconde aux ennemis proches (heal_range en pixels).
 ## sabotage = [portée, durée, délai] : bloque la tour la plus proche pendant "durée" secondes.
 ## phase2 = le boss change de comportement sous la moitié de ses PV.
+## snuffs = souffle les torches qu'il frôle (tombeau ancien, voir lighting.gd).
 
 const DATA := {
 	"eclaireur": {
@@ -65,6 +66,12 @@ const DATA := {
 		"damage": 1, "score": 12, "gold": 4, "sabotage": [80.0, 2.5, 5.0],
 		"ability": "Toutes les 5 secondes, sabote la tour la plus proche : elle ne tire plus pendant 2,5 secondes.",
 	},
+	"chauve_souris": {
+		"name": "chauve-souris", "plural": "chauves-souris", "shape": "bird",
+		"hp": 22.0, "speed": 80.0, "radius": 11.0, "color": Color("4a3a5c"),
+		"damage": 1, "score": 8, "flies": true, "snuffs": true,
+		"ability": "Vole tout droit vers la sortie par-dessus les murs et souffle les torches qu'elle frôle (5 s). Le Mortier ne peut pas la toucher.",
+	},
 	"scarabee": {
 		"name": "Scarabée-Roi", "plural": "Scarabée-Roi", "shape": "boss",
 		"hp": 900.0, "speed": 34.0, "radius": 24.0, "color": Color("2f7d68"),
@@ -80,6 +87,15 @@ const DATA := {
 		"phase2": {"speed_x": 1.2, "summon": "colosse", "count": 2, "freeze": 4.0, "freeze_range": 170.0,
 			"text": "Le Colosse gelé se fissure : une onde de froid gèle tes tours !"},
 		"ability": "Boss en deux phases : sous la moitié de ses PV, il gèle les tours proches 4 s et libère 2 colosses. Résiste à moitié aux ralentissements. Coûte 5 vies s'il s'échappe.",
+	},
+	"roi_momie": {
+		"name": "Roi-Momie", "plural": "Roi-Momie", "shape": "boss",
+		"hp": 1300.0, "speed": 30.0, "radius": 25.0, "color": Color("c9b58a"),
+		"damage": 5, "score": 500, "boss": true,
+		"phase2": {"speed_x": 1.25, "summon": "embaumeur", "count": 2, "freeze": 0.0,
+			"snuff": 8.0, "snuff_range": 260.0,
+			"text": "Le Roi-Momie hurle : un vent glacé souffle les torches !"},
+		"ability": "Boss en deux phases : sous la moitié de ses PV, il souffle les torches proches pendant 8 s et appelle 2 embaumeurs. Résiste à moitié aux ralentissements. Coûte 5 vies s'il s'échappe.",
 	},
 }
 

@@ -69,7 +69,7 @@ func _draw() -> void:
 	draw_colored_polygon(PackedVector2Array([Vector2(175, 640), Vector2(190, 590), Vector2(205, 640)]), Color("2b211a"))
 
 	draw_string(font, Vector2(0, 90), "Camp de base", HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 40, Color("ffe066"))
-	draw_string(font, Vector2(0, 125), "Expéditions archéologiques au désert et sous la glace", HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 16, Color(1, 1, 1, 0.6))
+	draw_string(font, Vector2(0, 125), "Expéditions archéologiques au désert, sous la glace et dans un tombeau oublié", HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 16, Color(1, 1, 1, 0.6))
 
 	var lines := [
 		"Rang d'archéologue : %d" % Profile.rank,

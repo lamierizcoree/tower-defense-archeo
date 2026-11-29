@@ -182,11 +182,13 @@ const LAYOUTS := {
 }
 
 ## Les niveaux de chaque biome (hors boss), dans l'ordre de la liste Biomes.LIST.
+## Les plans du tombeau ancien sont dans data/tomb.gd.
 const POOLS := [
 	["d1", "d2", "d3", "d4", "d5"],
 	["g1", "g2", "g3", "g4", "g5"],
+	Tomb.POOL,
 ]
-const BOSS_LAYOUTS := ["d_boss", "g_boss"]
+const BOSS_LAYOUTS := ["d_boss", "g_boss", Tomb.BOSS_LAYOUT]
 
 ## Nombre de vagues selon le type de niveau (5 partout : demande de Lmz, le jeu était trop facile).
 ## Siège (mission spéciale) : 8 renforts de 30 s, enchaînés sans pause (4 minutes).
@@ -206,7 +208,7 @@ const HP_PER_WAVE := 0.12        # PV en plus à chaque vague du niveau (+12 %)
 
 
 static func get_layout(id: String) -> Dictionary:
-	return LAYOUTS[id]
+	return LAYOUTS[id] if LAYOUTS.has(id) else Tomb.LAYOUTS[id]
 
 
 ## Crée les vagues d'un niveau. Chaque vague est un dictionnaire :
@@ -214,7 +216,7 @@ static func get_layout(id: String) -> Dictionary:
 ##   hp_mult : multiplicateur de points de vie
 static func make_waves(rng: RandomNumberGenerator, biome_index: int, floor_index: int, type: String) -> Array:
 	var biome := Biomes.get_biome(biome_index)
-	var difficulty := biome_index * 5 + floor_index   # de 0 à 9
+	var difficulty := biome_index * 5 + floor_index   # de 0 à 14
 	var waves := []
 	var n: int = WAVE_COUNT[type]
 	for w in n:
@@ -245,7 +247,8 @@ static func make_waves(rng: RandomNumberGenerator, biome_index: int, floor_index
 		if level >= 3:
 			healers = 1 + (1 if level >= 7 else 0) + (1 if type == "elite" else 0)
 		var saboteurs := (1 + (level - 4) / 2) if level >= 4 else 0
-		var normal := maxi(2, count - fast - diggers - tanks - jars - flyers - healers - saboteurs)
+		var bats := (2 + w / 2) if biome.get("bats", false) else 0   # tombeau : chauves-souris
+		var normal := maxi(2, count - fast - diggers - tanks - jars - flyers - healers - saboteurs - bats)
 
 		var list: Array[String] = []
 		for i in normal:
@@ -264,6 +267,8 @@ static func make_waves(rng: RandomNumberGenerator, biome_index: int, floor_index
 			list.append("embaumeur")
 		for i in saboteurs:
 			list.append("pilleur")
+		for i in bats:
+			list.append("chauve_souris")
 		_shuffle(rng, list)
 		# Élites (étoile devant le type) dans les dernières vagues : 1 à la 4e, plus à la 5e
 		var elites := 0

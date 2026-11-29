@@ -200,6 +200,12 @@ static func card_symbol(canvas: CanvasItem, kind: String, at: Vector2, color: Co
 			canvas.draw_circle(at + Vector2(4, -2), 2.5, Color(0.1, 0.05, 0.15))
 		"boost":
 			canvas.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -12), at + Vector2(9, 2), at + Vector2(3, 2), at + Vector2(3, 11), at + Vector2(-3, 11), at + Vector2(-3, 2), at + Vector2(-9, 2)]), color)
+		"light":
+			# une torche : manche, bague de métal, flamme
+			canvas.draw_line(at + Vector2(0, 12), at + Vector2(0, -2), Color("6b4424"), 4.0)
+			canvas.draw_rect(Rect2(at + Vector2(-4, -4), Vector2(8, 4)), Color("9aa0a8"))
+			canvas.draw_colored_polygon(PackedVector2Array([at + Vector2(-6, -4), at + Vector2(0, -15), at + Vector2(6, -4)]), color)
+			canvas.draw_colored_polygon(PackedVector2Array([at + Vector2(-3, -4), at + Vector2(0, -10), at + Vector2(3, -4)]), Color("ffe27a"))
 
 
 ## Glyphe d'éveil : une tablette de pierre gravée d'un œil doré (ressource des formes éveillées).

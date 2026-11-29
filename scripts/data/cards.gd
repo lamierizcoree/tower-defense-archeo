@@ -17,6 +17,7 @@ extends RefCounted
 ##   trap   : piège posé sur une case libre ; les ennemis qui passent dessus le déclenchent
 ##   curse  : malus pour les ennemis pendant quelques vagues
 ##   boost  : bonus pour les tours pendant quelques vagues
+##   light  : torche posée sur un mur, qui éclaire autour d'elle (tombeau ancien, voir data/tomb.gd)
 ## Pour les tours, le prix est celui de la tour (tower_types.gd).
 
 const DECK_SIZE := 20
@@ -35,10 +36,12 @@ const KINDS := {
 	"trap": {"name": "Piège", "color": Color("e07b5a")},
 	"curse": {"name": "Malus ennemis", "color": Color("b07fd6")},
 	"boost": {"name": "Bonus tours", "color": Color("8fdc6a")},
+	"light": {"name": "Lumière", "color": Color("ffb347")},
 }
 
 ## Ordre d'affichage. unlock = rang d'archéologue nécessaire.
 ## Pour les cartes à durée, "waves" donne le nombre de vagues par niveau d'amélioration (0, 1, 2).
+## camp = false : la carte ne se prend pas au camp (les torches arrivent avec le tombeau).
 const DATA := {
 	"murs": {"name": "Pierres taillées", "short": "Pierres", "kind": "walls", "cost": 3, "unlock": 0,
 		"walls": [3, 4, 5]},
@@ -61,6 +64,8 @@ const DATA := {
 		"speed": 0.8, "waves": [1, 2, 3]},
 	"fragilite": {"name": "Malédiction des os", "short": "Os maudits", "kind": "curse", "cost": 12, "unlock": 7,
 		"vulnerable": 0.2, "waves": [1, 2, 3]},
+	"torche": {"name": "Torche", "kind": "light", "cost": 4, "unlock": 0, "camp": false,
+		"radius": [2.5, 3.0, 3.5]},
 }
 
 ## Deck de départ, si le joueur n'en a pas construit (20 cartes).
@@ -77,6 +82,11 @@ static func get_card(id: String) -> Dictionary:
 ## Nom court, pour la main pendant le niveau.
 static func short_name(id: String) -> String:
 	return DATA[id].get("short", DATA[id]["name"])
+
+
+## Cartes que l'on peut mettre dans son deck au camp.
+static func camp_ids() -> Array:
+	return DATA.keys().filter(func(id): return DATA[id].get("camp", true))
 
 
 static func kind_of(id: String) -> String:
@@ -133,6 +143,8 @@ static func describe(id: String, lvl: int) -> String:
 			if c.has("rate"):
 				return "Tours +%d %% de cadence pendant %s." % [roundi(c["rate"] * 100), dur]
 			return "Tours +%d %% de dégâts pendant %s." % [roundi(c["damage"] * 100), dur]
+		"light":
+			return "Torche sur un mur sans tour : éclaire à %s cases autour d'elle tout le niveau. Les tours ne visent que dans la lumière." % _num(c["radius"][lvl])
 	return ""
 
 
@@ -146,6 +158,8 @@ static func upgrade_text(id: String, lvl: int) -> String:
 			return "+%d murs au lieu de +%d" % [c["walls"][lvl + 1], c["walls"][lvl]]
 		"tower":
 			return "30 % moins chère" if lvl == 0 else "La tour arrive au niveau 2"
+		"light":
+			return "Éclaire à %s cases au lieu de %s" % [_num(c["radius"][lvl + 1]), _num(c["radius"][lvl])]
 		"trap":
 			var s := "Dure %d vagues" % waves_of(id, lvl + 1)
 			if id == "pointes":

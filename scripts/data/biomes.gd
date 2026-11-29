@@ -58,6 +58,33 @@ const LIST := [
 			"rock_edge": Color("4b5866"),
 		},
 	},
+	{
+		"id": "tombeau",
+		"name": "Tombeau ancien",
+		"subtitle": "La nécropole",
+		"spawn_name": "Caveau ouvert",
+		"spawn_desc": "Les archéologues ont descellé un caveau.\nCe qui y reposait remonte vers la lumière.",
+		"intro": "Il fait noir : pose des torches, les tours ne visent que dans la lumière",
+		"boss": "roi_momie",
+		"rules": [
+			"Il fait noir : les tours ne visent que les ennemis dans la lumière.",
+			"Pose des torches sur les murs (3 cartes Torche rejoignent ton deck). Braseros et feu du camp éclairent déjà.",
+			"Les chauves-souris soufflent les torches qu'elles frôlent pendant 5 s.",
+		],
+		"enemy_speed": 1.0,
+		"tower_cadence": 1.0,
+		"fast_share": 0.2,
+		"diggers": false,
+		"dark": true,      # voir lighting.gd et data/tomb.gd
+		"bats": true,
+		"colors": {
+			"background": Color("120f14"),
+			"tile_a": Color("8a7559"),
+			"tile_b": Color("806c51"),
+			"rock": Color("9b8a70"),
+			"rock_edge": Color("4a3f31"),
+		},
+	},
 ]
 
 
