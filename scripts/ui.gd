@@ -81,6 +81,12 @@ static func joker_tip(canvas: CanvasItem, id: String, mouse: Vector2, held = nul
 			txt += "  [il manque %s]" % partner
 		lines.append([txt, 13, c, IN])
 
+	# Étiquettes : le joker n'est proposé que si le deck en contient
+	var needs: Array = j.get("needs", [])
+	if not needs.is_empty():
+		lines.append(["", 6, OFF, 0.0])
+		lines.append(["Proposé seulement si ton deck contient : %s" % Cards.needs_text(needs), 13, Color("9fd3ea"), 0.0])
+
 	# Hauteur totale
 	var heights: Array = []
 	var text_h := 0.0

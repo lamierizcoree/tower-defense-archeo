@@ -94,7 +94,7 @@ func _apply(effect: Dictionary) -> String:
 
 ## Une relique légendaire promise par un événement l'est vraiment, même si aucune n'est encore débloquée.
 func _gain_legendary() -> String:
-	var id := Relics.draw_legendary(Run.rng, Profile.is_relic_unlocked)
+	var id := Relics.draw_legendary(Run.rng, Run.relic_available)
 	var r := Relics.get_relic(id)
 	if Run.relics.size() >= Relics.MAX_HELD:
 		Run.treasure += 30
@@ -164,9 +164,9 @@ func _reroll_relics() -> String:
 		var old: String = Run.relics[i]
 		var rank := clampi(Relics.RARITIES.find(Relics.get_relic(old)["rarity"]) + Run.rng.randi_range(-1, 1), 0, Relics.RARITIES.size() - 1)
 		var rarity: String = Relics.RARITIES[rank]
-		var id := Relics.draw(Run.rng, rarity, 0.0, Profile.is_relic_unlocked, rarity)
+		var id := Relics.draw(Run.rng, rarity, 0.0, Run.relic_available, rarity)
 		if rarity == "legendaire":
-			id = Relics.draw_legendary(Run.rng, Profile.is_relic_unlocked)
+			id = Relics.draw_legendary(Run.rng, Run.relic_available)
 		Run.relics[i] = id
 		lines.append("%s → %s" % [Relics.get_relic(old)["name"], Relics.get_relic(id)["name"]])
 	return "\n".join(lines)

@@ -27,9 +27,15 @@ const DERNIER_CARRE_LIVES := 3     # Dernier carré : les vies tombent à 3 et n
 const DERNIER_CARRE_DAMAGE := 1.5  # ... mais toutes les tours font +50 % de dégâts
 const PLANS_DRAW := 1              # Plans du maître : 1 carte de moins piochée après chaque vague
 const SEALED_TREASURE := 30        # joker gagné alors que les jokers sont scellés : revendu en trésor
+## Jokers des nouvelles tours.
+const BRAISES_BURN := 2.0          # Braises ardentes : brûlure de la Fournaise x2
+const SURTENSION_TARGETS := 1      # Surtension : la Bobine frappe 1 ennemi de plus (6 au plus)
+const CONDUCTION_DAMAGE := 1.5     # Conduction glacée : éclairs +50 % contre les ralentis ou gelés
 ## Jokers qui scellent la main : plus aucun joker ne peut être ajouté, retiré ou échangé.
 const SEALING := ["pacte", "ermite"]
 
+## needs : étiquettes que le deck doit contenir pour que le joker soit proposé (voir fits_deck).
+##   Chaque élément est une étiquette, ou une liste d'étiquettes dont une seule suffit.
 const DATA := {
 	# --- Communs ---
 	"macon": {"name": "Maçon", "rarity": "commun", "family": "batisseurs",
@@ -51,23 +57,32 @@ const DATA := {
 		"desc": "Une tour bloquée sur 3 côtés ou plus inflige double dégâts."},
 	"detour": {"name": "Long détour", "rarity": "non_commun", "family": "marchands",
 		"desc": "Au début de chaque vague, +1 or toutes les 3 cases du chemin."},
-	"givre_eternel": {"name": "Givre éternel", "rarity": "non_commun", "family": "alchimistes", "towers": ["givre"],
+	"givre_eternel": {"name": "Givre éternel", "rarity": "non_commun", "family": "alchimistes", "towers": ["givre"], "needs": ["givre"],
 		"desc": "Les ralentissements durent deux fois plus longtemps et sont plus forts."},
 	"venin": {"name": "Venin glacé", "rarity": "non_commun", "family": "alchimistes", "towers": ["alambic", "givre"],
+		"needs": ["poison", "ralentit"],
 		"desc": "Le poison fait double dégâts aux ennemis ralentis."},
-	"artilleur": {"name": "Artilleur", "rarity": "non_commun", "family": "alchimistes", "towers": ["mortier"],
+	"artilleur": {"name": "Artilleur", "rarity": "non_commun", "family": "alchimistes", "towers": ["mortier"], "needs": ["mortier"],
 		"desc": "Les explosions du Mortier sont 50 % plus larges."},
-	"ancetres": {"name": "Totems ancestraux", "rarity": "non_commun", "family": "strateges", "towers": ["totem"],
+	"ancetres": {"name": "Totems ancestraux", "rarity": "non_commun", "family": "strateges", "towers": ["totem"], "needs": ["totem"],
 		"desc": "Les bonus de plusieurs Totems se cumulent."},
+	"braises": {"name": "Braises ardentes", "rarity": "non_commun", "family": "alchimistes", "towers": ["fournaise"], "needs": ["feu"],
+		"desc": "La brûlure des boules de feu de la Fournaise est deux fois plus forte."},
+	"conduction": {"name": "Conduction glacée", "rarity": "non_commun", "family": "alchimistes", "towers": ["bobine", "givre"],
+		"needs": ["electrique", "ralentit"],
+		"desc": "Les éclairs de la Bobine font +50 % de dégâts aux ennemis ralentis ou gelés."},
 	# --- Rares ---
 	"echo": {"name": "Écho", "rarity": "rare", "family": "strateges", "towers": ["arbalete", "baliste"],
-		"desc": "Les tirs d'Arbalète et de Baliste rebondissent sur un 2e ennemi (60 %)."},
-	"fiole": {"name": "Fiole instable", "rarity": "rare", "family": "alchimistes", "towers": ["alambic"],
+		"needs": [["arbalete", "baliste"]],
+		"desc": "Les tirs d'Arbalète et de Baliste rebondissent sur un 2e ennemi (60 %). Pas sur les salves de l'Arbalète jumelle."},
+	"fiole": {"name": "Fiole instable", "rarity": "rare", "family": "alchimistes", "towers": ["alambic"], "needs": ["alambic"],
 		"desc": "Un ennemi empoisonné qui meurt explose et blesse ses voisins."},
 	"sablier": {"name": "Sablier ancien", "rarity": "rare", "family": "alchimistes",
 		"desc": "Pendant la première vague de chaque niveau, les ennemis sont 30 % plus lents."},
 	"ecrin": {"name": "Écrin double", "rarity": "rare", "family": "strateges",
 		"desc": "Chaque tour peut porter 2 reliques au lieu d'une (toujours une seule légendaire)."},
+	"surtension": {"name": "Surtension", "rarity": "rare", "family": "strateges", "towers": ["bobine"], "needs": ["electrique"],
+		"desc": "La Bobine frappe 1 ennemi de plus (6 au maximum)."},
 	# --- Légendaires ---
 	"meute": {"name": "Esprit de meute", "rarity": "legendaire", "family": "strateges",
 		"desc": "Chaque tour gagne +10 % de cadence par autre tour du même type posée (max +50 %)."},
@@ -252,16 +267,24 @@ static func color_of(id: String) -> Color:
 	return Relics.RARITY_COLORS[rarity_of(id)]
 
 
+## Vrai si le deck (ses étiquettes, voir Cards.deck_tags) permet de profiter du joker.
+## Sans étiquettes (hors expédition), tout joker convient.
+static func fits_deck(id: String, deck_tags: Dictionary) -> bool:
+	return Cards.needs_met(DATA[id].get("needs", []), deck_tags)
+
+
 ## Tire 3 jokers différents que le joueur n'a pas encore.
+## deck_tags : étiquettes du deck ; un joker qui en demande d'autres n'est pas proposé
+## (pas de joker de Mortier sans Mortier dans le deck).
 ## rare_slots = nombre de cartes qui seront au moins rares si possible (élite : 1, boss : 2).
 ## luck = niveau de la stat Chance, de 0 à 1 (voir Relics.lucky_weights).
 ## Si plus aucun joker de la rareté tirée n'est disponible, on prend la rareté la plus proche.
-static func draw_choices(rng: RandomNumberGenerator, held: Array, rare_slots: int, luck := 0.0) -> Array[String]:
+static func draw_choices(rng: RandomNumberGenerator, held: Array, rare_slots: int, luck := 0.0, deck_tags := {}) -> Array[String]:
 	var pools := {}
 	for rar in RARITIES:
 		pools[rar] = []
 	for id in DATA:
-		if not id in held:
+		if not id in held and fits_deck(id, deck_tags):
 			pools[DATA[id]["rarity"]].append(id)
 	var weights := Relics.lucky_weights(WEIGHTS, luck, MAX_LUCK_WEIGHTS)
 	var result: Array[String] = []

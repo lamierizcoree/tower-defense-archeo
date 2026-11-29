@@ -1875,8 +1875,28 @@ func _tower_panel(id: String, t: Tower) -> Array:
 				lines.append(_line("puis l'ennemi le plus proche du campement"))
 			else:
 				lines.append(_line("Touche tout ce qui est sur la ligne" if line_mode else "Vise l'ennemi le plus proche du campement"))
-			if Run.has_joker("echo") and not line_mode:
+			if t and int(t.form_val("multishot", 1)) > 1 and not line_mode:
+				lines.append(_line("Salve : %d carreaux à %d %% des dégâts" % [t.form_val("multishot", 1), roundi(float(t.form_val("multi_damage", 1.0)) * 100)], 13, Color("ffb347")))
+			elif Run.has_joker("echo") and not line_mode and id in ["arbalete", "baliste"]:
 				lines.append(_line("Écho : rebondit sur un 2e ennemi (60 %)", 13, Color("ffd54a")))
+		"fireball":
+			if line_mode:
+				lines.append(_line("Touche tout ce qui est sur la ligne"))
+			else:
+				var burn: Array = d["burn"]
+				var bx: float = (t.mod_x("burn_x") * t._damage_mult() * effect if t else 1.0) * (Jokers.BRAISES_BURN if Run.has_joker("braises") else 1.0)
+				lines.append(_line("Boule de feu en ligne droite : traverse tous les ennemis"))
+				lines.append(_line("Brûlure : %s dégâts/s pendant %s s" % [_num(float(burn[0]) * bx), _num(burn[1])]))
+				if t and t.form_val("fan", 1) > 1:
+					lines.append(_line("%d boules en éventail" % t.form_val("fan", 1), 13, Color("ffb347")))
+		"zap":
+			if line_mode:
+				lines.append(_line("Touche tout ce qui est sur la ligne"))
+			else:
+				var n: int = t.zap_targets() if t else int(d["targets"]) + (Jokers.SURTENSION_TARGETS if Run.has_joker("surtension") else 0)
+				var cx: float = t.chilled_mult() if t else float(d["slowed_x"]) * (Jokers.CONDUCTION_DAMAGE if Run.has_joker("conduction") else 1.0)
+				lines.append(_line("Éclair sur %d ennemis à la fois" % n))
+				lines.append(_line("Ralentis ou gelés : dégâts x%s" % _num(cx), 13, Color("9fd3ea")))
 		"splash":
 			if line_mode:
 				lines.append(_line("Touche tout ce qui est sur la ligne"))

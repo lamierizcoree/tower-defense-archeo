@@ -29,6 +29,10 @@ const SPRITES := {
 	"totem": {"top": preload("res://art/sprites/totem.png"), "top_size": 54.0, "offset": Vector2(0, -6)},
 	"carabine": {"base": preload("res://art/sprites/carabine_socle.png"), "base_size": 51.0,
 		"top": preload("res://art/sprites/carabine_arme.png"), "top_size": 54.0, "rotates": true, "offset": Vector2(0, -8)},
+	"fournaise": {"base": preload("res://art/sprites/fournaise_socle.png"), "base_size": 52.0,
+		"top": preload("res://art/sprites/fournaise_arme.png"), "top_size": 48.0, "rotates": true, "offset": Vector2(0, -8)},
+	"bobine": {"base": preload("res://art/sprites/bobine_socle.png"), "base_size": 50.0,
+		"top": preload("res://art/sprites/bobine_spire.png"), "top_size": 46.0, "offset": Vector2(0, -12), "bob": 1.5},
 }
 
 

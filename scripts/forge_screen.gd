@@ -87,7 +87,7 @@ func _fuse() -> void:
 	var a: String = Run.relics[picked[0]]
 	var b: String = Run.relics[picked[1]]
 	Run.treasure -= cost()
-	result = Relics.fuse(Run.rng, a, b, Profile.is_relic_unlocked)
+	result = Relics.fuse(Run.rng, a, b, Run.relic_available)
 	# on retire les deux reliques (la plus loin d'abord pour garder les bons index)
 	var sorted := picked.duplicate()
 	sorted.sort()

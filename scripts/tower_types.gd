@@ -1,22 +1,31 @@
 class_name TowerTypes
 extends RefCounted
-## Les 6 tours du jeu et leurs réglages. Pour équilibrer, il suffit de changer ces chiffres.
+## Les tours du jeu et leurs réglages. Pour équilibrer, il suffit de changer ces chiffres.
 ##
 ## Champs possibles :
 ##   name, cost, range (pixels), color, key (touche du clavier), desc
 ##   attack : "single" (un ennemi), "splash" (zone autour de la cible),
-##            "aura" (tous les ennemis à portée), "poison", "support" (n'attaque pas)
+##            "aura" (tous les ennemis à portée), "poison", "support" (n'attaque pas),
+##            "fireball" (boule de feu en ligne droite qui traverse tout, Fournaise),
+##            "zap" (éclair sur plusieurs ennemis à la fois, Bobine)
+##   tags : étiquettes de la tour (son identifiant et "tour" sont ajoutés tout seuls). Les jokers
+##     et les reliques qui demandent une étiquette ne sont proposés que si le deck en contient une
+##     (voir Cards.tags_of et Jokers.fits_deck).
 ##   damage, delay (secondes entre deux tirs)
 ##   splash_radius, min_range (mortier)
 ##   slow (vitesse multipliée par ce nombre), slow_time (givre)
 ##   poison_dps, poison_time (alambic)
 ##   buff (bonus de cadence donné aux tours voisines, totem)
 ##   anti_air (vise d'abord les ennemis volants), air_damage (dégâts multipliés contre eux)
+##   burn [dégâts/s, durée] (Fournaise), ball_radius (largeur de la boule de feu)
+##   targets (nombre de cibles de la Bobine), slowed_x (dégâts multipliés contre les ralentis/gelés)
 ##   specs : les deux spécialisations proposées au niveau 3 (voies "a" et "b").
 ##     Clés possibles : rate_x, damage_x, range_x, radius_x, poison_x, buff_x (multiplicateurs),
 ##     strongest (vise l'ennemi qui a le plus de PV), harpoon [ralentissement, durée],
 ##     pierce (traverse), fire [dégâts/s, durée], deep_slow (ralentissement), cloud (rayon),
-##     acid (dégâts subis en plus par les empoisonnés), rage (bonus de dégâts aux voisines).
+##     acid (dégâts subis en plus par les empoisonnés), rage (bonus de dégâts aux voisines),
+##     burn_x (brûlure), ball_x (largeur de la boule), targets_add (cibles en plus, Bobine),
+##     slowed_x (remplace le bonus contre les ralentis).
 
 ## Niveau 2 : bonus sur les dégâts et les effets, et sur la portée.
 const TIER2_POWER := 1.3
@@ -30,23 +39,26 @@ const TIER3_COST := 1.0
 ## la forme de ce type pour tout le reste de l'expédition (voir Run.awakened).
 const AWAKEN_COST := 1.5
 
-const ORDER := ["arbalete", "baliste", "mortier", "givre", "alambic", "totem", "carabine"]
+const ORDER := ["arbalete", "baliste", "mortier", "givre", "alambic", "totem", "carabine", "fournaise", "bobine"]
+
+## Nombre de cibles maximum de la Bobine, tous bonus compris.
+const ZAP_MAX_TARGETS := 6
 
 const DATA := {
 	"arbalete": {
 		"name": "Arbalète", "key": KEY_2, "cost": 15, "range": 150.0,
-		"attack": "single", "damage": 10.0, "delay": 0.6,
+		"attack": "single", "damage": 12.0, "delay": 0.6, "tags": ["tir", "monocible"],
 		"color": Color("3f7fd1"),
-		"desc": "Tir rapide sur un ennemi",
+		"desc": "Tir rapide sur un seul ennemi, dégâts réguliers",
 		"specs": {
-			"a": {"name": "Rafale", "desc": "Cadence x2", "rate_x": 2.0},
+			"a": {"name": "Rafale", "desc": "Cadence x1,8", "rate_x": 1.8},
 			"b": {"name": "Tireur d'élite", "desc": "Dégâts x1,6, portée +40 %, vise le plus résistant",
 				"damage_x": 1.6, "range_x": 1.4, "strongest": true},
 		},
 	},
 	"baliste": {
 		"name": "Baliste", "key": KEY_3, "cost": 30, "range": 230.0,
-		"attack": "single", "damage": 45.0, "delay": 2.0,
+		"attack": "single", "damage": 45.0, "delay": 2.0, "tags": ["tir", "monocible"],
 		"color": Color("5b5f66"),
 		"desc": "Gros dégâts, grande portée, lente",
 		"specs": {
@@ -57,7 +69,7 @@ const DATA := {
 	},
 	"mortier": {
 		"name": "Mortier", "key": KEY_4, "cost": 35, "range": 200.0, "min_range": 60.0,
-		"attack": "splash", "damage": 16.0, "delay": 1.8, "splash_radius": 60.0,
+		"attack": "splash", "damage": 16.0, "delay": 1.8, "splash_radius": 60.0, "tags": ["explosion", "zone"],
 		"color": Color("d9822b"),
 		"desc": "Dégâts de zone, ne tire pas de près",
 		"specs": {
@@ -68,7 +80,7 @@ const DATA := {
 	},
 	"givre": {
 		"name": "Givre", "key": KEY_5, "cost": 20, "range": 110.0,
-		"attack": "aura", "damage": 2.0, "delay": 0.5, "slow": 0.5, "slow_time": 1.2,
+		"attack": "aura", "damage": 2.0, "delay": 0.5, "slow": 0.5, "slow_time": 1.2, "tags": ["gel", "ralentit", "zone"],
 		"color": Color("7fd6e8"),
 		"desc": "Ralentit tout ce qui est à portée",
 		"specs": {
@@ -78,7 +90,7 @@ const DATA := {
 	},
 	"alambic": {
 		"name": "Alambic", "key": KEY_6, "cost": 25, "range": 140.0,
-		"attack": "poison", "damage": 0.0, "delay": 1.0, "poison_dps": 8.0, "poison_time": 4.0,
+		"attack": "poison", "damage": 0.0, "delay": 1.0, "poison_dps": 8.0, "poison_time": 4.0, "tags": ["poison"],
 		"color": Color("6aa84f"),
 		"desc": "Empoisonne, vise les ennemis sains",
 		"specs": {
@@ -89,7 +101,7 @@ const DATA := {
 	},
 	"totem": {
 		"name": "Totem", "key": KEY_7, "cost": 30, "range": 110.0,
-		"attack": "support", "buff": 0.3,
+		"attack": "support", "buff": 0.3, "tags": ["soutien"],
 		"color": Color("b8860b"),
 		"desc": "Tours voisines +30 % de cadence",
 		"specs": {
@@ -100,6 +112,7 @@ const DATA := {
 	"carabine": {
 		"name": "Carabine", "key": KEY_8, "cost": 40, "range": 380.0,
 		"attack": "single", "damage": 110.0, "delay": 4.0, "anti_air": true, "air_damage": 1.5,
+		"tags": ["tir", "monocible", "anti_air"],
 		"color": Color("c0603c"),
 		"desc": "Tir de précision très lointain, très lent ; vise d'abord les volants",
 		"specs": {
@@ -108,18 +121,43 @@ const DATA := {
 				"damage_x": 1.6, "strongest": true},
 		},
 	},
+	"fournaise": {
+		"name": "Fournaise", "key": KEY_9, "cost": 30, "range": 170.0,
+		"attack": "fireball", "damage": 16.0, "delay": 1.8, "burn": [4.0, 2.0], "ball_radius": 20.0,
+		"tags": ["feu", "ligne", "zone"],
+		"color": Color("e0531f"),
+		"desc": "Boule de feu en ligne droite : traverse et brûle tout sur son passage",
+		"specs": {
+			"a": {"name": "Brasier", "desc": "La brûlure est 2,5 fois plus forte", "burn_x": 2.5},
+			"b": {"name": "Comète", "desc": "Dégâts x1,4, boule 60 % plus large", "damage_x": 1.4, "ball_x": 1.6},
+		},
+	},
+	"bobine": {
+		"name": "Bobine", "key": KEY_0, "cost": 25, "range": 135.0,
+		"attack": "zap", "damage": 6.0, "delay": 1.1, "targets": 3, "slowed_x": 1.3,
+		"tags": ["electrique", "multicible"],
+		"color": Color("8a7dff"),
+		"desc": "Éclair sur 3 ennemis à la fois ; +30 % contre les ennemis ralentis ou gelés",
+		"specs": {
+			"a": {"name": "Arc multiple", "desc": "+1 cible (4 ennemis à la fois)", "targets_add": 1},
+			"b": {"name": "Supraconducteur", "desc": "Dégâts x2 contre les ennemis ralentis ou gelés (au lieu de +30 %)",
+				"slowed_x": 2.0},
+		},
+	},
 }
 
 
 ## Formes éveillées (niveau 4) : deux choix par tour, débloqués avec un glyphe d'éveil
 ## (lâché par les élites et les boss). Mêmes clés que les spécialisations, plus :
-##   multishot (nombre de cibles), execute (achève sous cette part de PV, sauf boss),
+##   multishot (nombre de cibles), multi_damage (part des dégâts de chaque tir d'une salve),
+##   targets (Bobine : nombre de cibles fixé), freeze_stun (Bobine : étourdit les ralentis), execute (achève sous cette part de PV, sauf boss),
 ##   stun (secondes d'arrêt), chain [rebonds, part des dégâts], hits_air (le mortier touche
 ##   les volants), freeze [toutes les X s, durée du gel], brittle (dégâts subis en plus près
 ##   du Givre), plague (voisins contaminés quand un empoisonné meurt), global_range.
 const AWAKEN := {
 	"arbalete": {
-		"a": {"name": "Arbalète des Sept Vents", "desc": "Tire sur 3 ennemis à la fois", "multishot": 3},
+		"a": {"name": "Arbalète jumelle", "desc": "2 carreaux sur 2 ennemis (70 % des dégâts chacun), cadence x1,4",
+			"multishot": 2, "multi_damage": 0.7, "rate_x": 1.4},
 		"b": {"name": "Œil d'Horus", "desc": "Dégâts x2 ; achève net les ennemis sous 20 % de PV (sauf boss)",
 			"damage_x": 2.0, "execute": 0.2},
 	},
@@ -156,8 +194,25 @@ const AWAKEN := {
 		"b": {"name": "Œil du faucon", "desc": "Portée sur toute la carte, cadence x1,8",
 			"global_range": true, "rate_x": 1.8},
 	},
+	"fournaise": {
+		"a": {"name": "Soleil de Râ", "desc": "Lance 3 boules de feu en éventail", "fan": 3},
+		"b": {"name": "Gueule du volcan", "desc": "Dégâts x2, brûlure x2, la boule traverse toute la carte",
+			"damage_x": 2.0, "burn_x": 2.0, "endless": true},
+	},
+	"bobine": {
+		"a": {"name": "Couronne d'orage", "desc": "Frappe 6 ennemis à la fois, dégâts x1,2", "targets": 6, "damage_x": 1.2},
+		"b": {"name": "Foudre glacée", "desc": "Dégâts x3 contre les ralentis ou gelés, qu'elle étourdit 0,3 s",
+			"slowed_x": 3.0, "freeze_stun": 0.3},
+	},
 }
 
 
 static func get_type(id: String) -> Dictionary:
 	return DATA[id]
+
+
+## Étiquettes d'une tour : son identifiant, "tour", puis celles de DATA.
+static func tags_of(id: String) -> Array:
+	var tags := [id, "tour"]
+	tags.append_array(DATA[id].get("tags", []))
+	return tags

@@ -19,6 +19,10 @@ extends RefCounted
 ##   boost  : bonus pour les tours pendant quelques vagues
 ##   light  : torche posée sur un mur, qui éclaire autour d'elle (tombeau ancien, voir data/tomb.gd)
 ## Pour les tours, le prix est celui de la tour (tower_types.gd).
+##
+## Étiquettes (tags) : chaque carte en a (voir tags_of). Les cartes de tour reprennent celles
+## de leur tour. Les jokers et les reliques qui demandent des étiquettes ("needs") ne sont
+## proposés que si le deck de l'expédition en contient (voir deck_tags et needs_met).
 
 const DECK_SIZE := 20
 const DRAW_START := 5
@@ -44,7 +48,7 @@ const KINDS := {
 ## camp = false : la carte ne se prend pas au camp (les torches arrivent avec le tombeau).
 const DATA := {
 	"murs": {"name": "Pierres taillées", "short": "Pierres", "kind": "walls", "cost": 3, "unlock": 0,
-		"walls": [3, 4, 5]},
+		"walls": [3, 4, 5], "tags": ["murs"]},
 	"arbalete": {"name": "Arbalète", "kind": "tower", "tower": "arbalete", "unlock": 0},
 	"baliste": {"name": "Baliste", "kind": "tower", "tower": "baliste", "unlock": 0},
 	"mortier": {"name": "Mortier", "kind": "tower", "tower": "mortier", "unlock": 0},
@@ -52,26 +56,28 @@ const DATA := {
 	"alambic": {"name": "Alambic", "kind": "tower", "tower": "alambic", "unlock": 0},
 	"totem": {"name": "Totem", "kind": "tower", "tower": "totem", "unlock": 0},
 	"carabine": {"name": "Carabine", "kind": "tower", "tower": "carabine", "unlock": 0},
+	"fournaise": {"name": "Fournaise", "kind": "tower", "tower": "fournaise", "unlock": 0},
+	"bobine": {"name": "Bobine", "kind": "tower", "tower": "bobine", "unlock": 0},
 	"pointes": {"name": "Fosse à pieux", "short": "Pieux", "kind": "trap", "cost": 8, "unlock": 0,
-		"damage": [30.0, 40.0, 50.0], "waves": [1, 2, 3]},
+		"damage": [30.0, 40.0, 50.0], "waves": [1, 2, 3], "tags": ["piege"]},
 	"lampe": {"name": "Huile de lampe", "short": "Huile", "kind": "boost", "cost": 10, "unlock": 0,
-		"rate": 0.25, "waves": [1, 2, 3]},
+		"rate": 0.25, "waves": [1, 2, 3], "tags": ["bonus"]},
 	"glu": {"name": "Résine collante", "short": "Résine", "kind": "trap", "cost": 6, "unlock": 2,
-		"slow": 0.5, "slow_time": [2.0, 2.5, 3.0], "waves": [1, 2, 3]},
+		"slow": 0.5, "slow_time": [2.0, 2.5, 3.0], "waves": [1, 2, 3], "tags": ["piege", "ralentit"]},
 	"aiguiser": {"name": "Pierre à aiguiser", "short": "Aiguiser", "kind": "boost", "cost": 10, "unlock": 3,
-		"damage": 0.25, "waves": [1, 2, 3]},
+		"damage": 0.25, "waves": [1, 2, 3], "tags": ["bonus"]},
 	"lenteur": {"name": "Bandelettes lourdes", "short": "Bandelettes", "kind": "curse", "cost": 10, "unlock": 5,
-		"speed": 0.8, "waves": [1, 2, 3]},
+		"speed": 0.8, "waves": [1, 2, 3], "tags": ["malus", "ralentit"]},
 	"fragilite": {"name": "Malédiction des os", "short": "Os maudits", "kind": "curse", "cost": 12, "unlock": 7,
-		"vulnerable": 0.2, "waves": [1, 2, 3]},
+		"vulnerable": 0.2, "waves": [1, 2, 3], "tags": ["malus"]},
 	"torche": {"name": "Torche", "kind": "light", "cost": 4, "unlock": 0, "camp": false,
-		"radius": [2.5, 3.0, 3.5]},
+		"radius": [2.5, 3.0, 3.5], "tags": ["lumiere"]},
 }
 
 ## Deck de départ, si le joueur n'en a pas construit (20 cartes).
 const DEFAULT_DECK := {
-	"murs": 6, "arbalete": 3, "carabine": 1, "givre": 2, "baliste": 2, "mortier": 1,
-	"alambic": 1, "totem": 1, "pointes": 2, "lampe": 1,
+	"murs": 6, "arbalete": 2, "carabine": 1, "givre": 2, "baliste": 1, "mortier": 1,
+	"alambic": 1, "totem": 1, "fournaise": 1, "bobine": 1, "pointes": 2, "lampe": 1,
 }
 
 
@@ -87,6 +93,66 @@ static func short_name(id: String) -> String:
 ## Cartes que l'on peut mettre dans son deck au camp.
 static func camp_ids() -> Array:
 	return DATA.keys().filter(func(id): return DATA[id].get("camp", true))
+
+
+## Étiquettes d'une carte. Une carte de tour a celles de sa tour (avec son identifiant et "tour").
+static func tags_of(id: String) -> Array:
+	var c: Dictionary = DATA[id]
+	var tags := [id, c["kind"]]
+	if c["kind"] == "tower":
+		tags.append_array(TowerTypes.tags_of(c["tower"]))
+	tags.append_array(c.get("tags", []))
+	return tags
+
+
+## Toutes les étiquettes d'un deck (liste de {"id", "lvl"}), en dictionnaire étiquette -> nombre de cartes.
+static func deck_tags(deck: Array) -> Dictionary:
+	var tags := {}
+	for card in deck:
+		for t in tags_of(card["id"]):
+			tags[t] = int(tags.get(t, 0)) + 1
+	return tags
+
+
+## Vrai si les étiquettes demandées sont toutes là. needs : liste d'étiquettes, ou de listes
+## d'étiquettes dont une seule suffit. deck_tags vide (hors expédition) : toujours vrai.
+static func needs_met(needs: Array, deck_tags: Dictionary) -> bool:
+	if deck_tags.is_empty():
+		return true
+	for need in needs:
+		var options: Array = need if need is Array else [need]
+		var ok := false
+		for t in options:
+			if deck_tags.has(t):
+				ok = true
+		if not ok:
+			return false
+	return true
+
+
+## Noms lisibles des étiquettes demandées (pour les infobulles), ex. "Poison et Ralentit".
+static func needs_text(needs: Array) -> String:
+	var parts := []
+	for need in needs:
+		var options: Array = need if need is Array else [need]
+		parts.append(" ou ".join(options.map(func(t): return tag_name(t))))
+	return " et ".join(parts)
+
+
+const TAG_NAMES := {
+	"tir": "Tir", "monocible": "Monocible", "multicible": "Multicible", "explosion": "Explosion",
+	"zone": "Zone", "gel": "Gel", "ralentit": "Ralentit", "poison": "Poison", "soutien": "Soutien",
+	"anti_air": "Anti-volants", "feu": "Feu", "ligne": "Ligne droite", "electrique": "Électrique",
+	"murs": "Murs", "piege": "Piège", "bonus": "Bonus", "malus": "Malus", "lumiere": "Lumière",
+}
+
+
+static func tag_name(t: String) -> String:
+	if TAG_NAMES.has(t):
+		return TAG_NAMES[t]
+	if TowerTypes.DATA.has(t):
+		return TowerTypes.DATA[t]["name"]
+	return t.capitalize()
 
 
 static func kind_of(id: String) -> String:
