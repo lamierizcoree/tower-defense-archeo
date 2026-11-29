@@ -10,7 +10,7 @@ var result := ""        # texte du résultat, une fois le choix fait
 
 
 func _ready() -> void:
-	event_id = Events.random_id(Run.rng)
+	event_id = Events.random_id(Run.rng, not Run.relics.is_empty(), not Run.jokers.is_empty())
 	event = Events.get_event(event_id)
 
 
@@ -46,7 +46,27 @@ func _unhandled_input(event_in: InputEvent) -> void:
 func _apply(effect: Dictionary) -> String:
 	if effect.has("chance"):
 		return _apply(effect["success"] if Run.rng.randf() < effect["chance"] else effect["fail"])
+	if effect.has("outcomes"):
+		return _apply(_pick_outcome(effect["outcomes"]))
 	var parts := [effect.get("text", "")]
+	# les pertes d'abord : une relique gagnée dans le même choix est gardée
+	if effect.has("lose_relics"):
+		var lost := _lose_relics(effect["lose_relics"])
+		if lost.is_empty():
+			parts.append("Tu n'avais aucune relique à perdre.")
+		else:
+			parts.append("Reliques perdues : " + ", ".join(lost))
+			if effect.has("treasure_per_relic"):
+				var gain := int(effect["treasure_per_relic"]) * lost.size()
+				Run.treasure += gain
+				parts.append("%+d trésor" % gain)
+	if effect.has("lose_joker"):
+		var lost := _lose_jokers(int(effect["lose_joker"]))
+		parts.append("Joker perdu : " + ", ".join(lost) if not lost.is_empty() else "Tu n'avais aucun joker à perdre.")
+	if effect.has("upgrade_joker"):
+		parts.append(_upgrade_joker())
+	if effect.has("reroll_relics"):
+		parts.append(_reroll_relics())
 	if effect.has("lives"):
 		Run.lives = maxi(1, Run.lives + int(effect["lives"]))  # un événement ne peut pas tuer
 		parts.append("%+d vies" % int(effect["lives"]))
@@ -54,10 +74,86 @@ func _apply(effect: Dictionary) -> String:
 		Run.treasure += int(effect["treasure"])
 		parts.append("%+d trésor" % int(effect["treasure"]))
 	if effect.has("relic"):
-		parts.append("Relique : " + Run.gain_relic(effect["relic"]))
+		parts.append("Relique : " + (_gain_legendary() if effect["relic"] == "legendaire" else Run.gain_relic(effect["relic"])))
 	if effect.has("joker"):
 		parts.append("Joker : " + Run.gain_joker(effect["joker"]))
 	return "\n".join(parts)
+
+
+## Une relique légendaire promise par un événement l'est vraiment, même si aucune n'est encore débloquée.
+func _gain_legendary() -> String:
+	var id := Relics.draw_legendary(Run.rng, Profile.is_relic_unlocked)
+	var r := Relics.get_relic(id)
+	if Run.relics.size() >= Relics.MAX_HELD:
+		Run.treasure += 30
+		return "%s (inventaire plein : revendue 30 trésor)" % r["name"]
+	Run.relics.append(id)
+	return "%s (légendaire)" % r["name"]
+
+
+func _pick_outcome(outcomes: Array) -> Dictionary:
+	var total := 0.0
+	for o in outcomes:
+		total += float(o.get("weight", 1.0))
+	var roll := Run.rng.randf() * total
+	for o in outcomes:
+		roll -= float(o.get("weight", 1.0))
+		if roll < 0.0:
+			return o
+	return outcomes[-1]
+
+
+## Retire des reliques au hasard ("all" = toutes) et renvoie leurs noms.
+func _lose_relics(count) -> Array[String]:
+	var n: int = Run.relics.size() if str(count) == "all" else mini(int(count), Run.relics.size())
+	var names: Array[String] = []
+	for i in n:
+		var index := Run.rng.randi_range(0, Run.relics.size() - 1)
+		names.append(Relics.get_relic(Run.relics[index])["name"])
+		Run.relics.remove_at(index)
+	return names
+
+
+## Retire des jokers au hasard et renvoie leurs noms.
+func _lose_jokers(count: int) -> Array[String]:
+	var names: Array[String] = []
+	for i in mini(count, Run.jokers.size()):
+		var index := Run.rng.randi_range(0, Run.jokers.size() - 1)
+		names.append(Jokers.get_joker(Run.jokers[index])["name"])
+		Run.jokers.remove_at(index)
+	return names
+
+
+## Remplace un joker au hasard par un joker d'une rareté au-dessus (un légendaire reste légendaire).
+func _upgrade_joker() -> String:
+	if Run.jokers.is_empty():
+		return "Tu n'avais aucun joker à échanger."
+	var index := Run.rng.randi_range(0, Run.jokers.size() - 1)
+	var old: String = Run.jokers[index]
+	var rank := mini(Jokers.RARITIES.find(Jokers.rarity_of(old)) + 1, Jokers.RARITIES.size() - 1)
+	Run.jokers.remove_at(index)
+	var gained := Run.gain_joker(Jokers.RARITIES[rank])
+	var new_id: String = Run.jokers[-1] if not Run.jokers.is_empty() else ""
+	if new_id != "" and Jokers.get_joker(new_id)["name"] == gained:
+		gained += " (%s)" % Jokers.RARITY_NAMES[Jokers.rarity_of(new_id)].to_lower()
+	return "%s (%s) part, %s arrive" % [Jokers.get_joker(old)["name"], Jokers.RARITY_NAMES[Jokers.rarity_of(old)].to_lower(), gained]
+
+
+## Chaque relique devient une autre relique, d'une rareté au-dessus, en dessous ou la même.
+func _reroll_relics() -> String:
+	if Run.relics.is_empty():
+		return "Tu n'avais aucune relique."
+	var lines: Array[String] = []
+	for i in Run.relics.size():
+		var old: String = Run.relics[i]
+		var rank := clampi(Relics.RARITIES.find(Relics.get_relic(old)["rarity"]) + Run.rng.randi_range(-1, 1), 0, Relics.RARITIES.size() - 1)
+		var rarity: String = Relics.RARITIES[rank]
+		var id := Relics.draw(Run.rng, rarity, 0.0, Profile.is_relic_unlocked, rarity)
+		if rarity == "legendaire":
+			id = Relics.draw_legendary(Run.rng, Profile.is_relic_unlocked)
+		Run.relics[i] = id
+		lines.append("%s → %s" % [Relics.get_relic(old)["name"], Relics.get_relic(id)["name"]])
+	return "\n".join(lines)
 
 
 func _draw() -> void:
@@ -66,7 +162,7 @@ func _draw() -> void:
 	draw_rect(Screen.visible_rect(), Color("1f2430"))
 	draw_string(font, Vector2(0, 80), event["name"], HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 32, Color("ffe066"))
 	draw_multiline_string(font, Vector2(150, 140), event["text"], HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x - 300, 18, -1, Color(1, 1, 1, 0.85))
-	draw_string(font, Vector2(0, 270), "Vies : %d    Trésor : %d" % [Run.lives, Run.treasure], HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 16, Color(1, 1, 1, 0.6))
+	draw_string(font, Vector2(0, 270), "Vies : %d    Trésor : %d    Reliques : %d    Jokers : %d" % [Run.lives, Run.treasure, Run.relics.size(), Run.jokers.size()], HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 16, Color(1, 1, 1, 0.6))
 	if result != "":
 		draw_multiline_string(font, Vector2(150, 360), result, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x - 300, 18, -1, Color.WHITE)
 		UI.button(self, CONTINUE, "Continuer", CONTINUE.has_point(mouse))
