@@ -87,6 +87,9 @@ var tut_step := 0
 var tut_start := {}       # ce qui est noté au début de l'étape
 const TUT_W := 400.0
 var selected_relic := -1   # index dans Run.relics de la relique à poser (-1 = aucune)
+## Reliques jetables : une relique posée sur une tour est engagée pour le niveau (on ne peut plus
+## la retirer) et elle est consommée à la fin du niveau, même si sa tour a été revendue.
+var used_relics: Array[int] = []   # index dans Run.relics des reliques posées pendant ce niveau
 var ended := false
 var message := ""
 var message_time := 0.0
@@ -533,6 +536,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			and _summary_continue().has_point(get_global_mouse_position()))
 		if go:
 			summary = {}
+			_consume_relics()
 			Run.level_won()
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -970,9 +974,10 @@ func _remove_at(cell: Vector2i) -> void:
 		var t: Tower = towers[cell]
 		if t.dealt > 0.0 or t.kills > 0:
 			sold_towers.append([t.display_name() + " (revendue)", t.dealt, t.kills, t.data["color"]])
-		gold += t.spent / 2  # on récupère la moitié de ce qu'elle a coûté ; les reliques reviennent dans l'inventaire
+		gold += t.spent / 2  # on récupère la moitié de ce qu'elle a coûté ; ses reliques restent consommées
 		if upgrade_cell == cell:
 			upgrade_cell = Vector2i(-1, -1)
+		t.relics.clear()   # ses reliques restent dans used_relics : elles seront consommées
 		t.queue_free()
 		towers.erase(cell)
 		_update_seals()
@@ -1362,9 +1367,10 @@ func _click_relic(index: int) -> void:
 		return
 	var owner := relic_owner(index)
 	if owner:
-		owner.relics.erase(index)  # on la retire de sa tour
-		_update_seals()
-		_say("%s retirée" % Relics.get_relic(Run.relics[index])["name"])
+		_say("Relique engagée pour ce niveau", 3.0)
+		return
+	if index in used_relics:
+		_say("Relique déjà utilisée", 3.0)
 		return
 	selected_relic = -1 if selected_relic == index else index
 	selected_card = -1
@@ -1390,11 +1396,12 @@ func _try_socket(cell: Vector2i, index: int) -> void:
 			_say("Une seule légendaire par tour")
 			return
 	t.relics.append(index)
+	used_relics.append(index)
 	_update_seals()
 	selected_relic = -1
 	if t.is_line():
 		t.line_dir = _best_line_dir(t)
-	_say("%s posée" % Relics.get_relic(id)["name"])
+	_say("%s posée (jetable)" % Relics.get_relic(id)["name"], 3.0)
 
 
 ## Choisit la direction où la ligne de tir couvre le plus de cases du chemin.
@@ -1714,9 +1721,9 @@ func _draw_relic_bar(font: Font) -> void:
 			TowerArt.draw_icon(self, owner.type_id, r.position + Vector2(10, 20), 18.0)  # tour qui porte la relique
 		else:
 			draw_circle(r.position + Vector2(10, 20), 5.0, color)
-		var text_color := Color(1, 1, 1, 0.45) if owner else Color.WHITE
+		var text_color := Color(1, 1, 1, 0.45) if owner or i in used_relics else Color.WHITE
 		draw_string(font, r.position + Vector2(19, 17), relic["name"], HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 21, 11, text_color)
-		var status: String = "posée : %s" % owner.data["name"] if owner else Relics.RARITY_NAMES[relic["rarity"]]
+		var status: String = "posée : %s" % owner.data["name"] if owner else ("utilisée" if i in used_relics else Relics.RARITY_NAMES[relic["rarity"]])
 		draw_string(font, r.position + Vector2(19, 33), status, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 21, 11, Color(color, 0.9) if not owner else Color(1, 1, 1, 0.45))
 
 
@@ -1951,9 +1958,12 @@ func _relic_panel(index: int) -> Array:
 		lines.append(_line(current))
 	var owner := relic_owner(index)
 	if owner:
-		lines.append(_line("Posée sur : %s. Clique pour la retirer." % owner.data["name"], 13, Color(1, 1, 1, 0.6)))
+		lines.append(_line("Engagée sur : %s. Consommée à la fin du niveau." % owner.data["name"], 13, Color(1, 1, 1, 0.6)))
+	elif index in used_relics:
+		lines.append(_line("Déjà utilisée : consommée à la fin du niveau.", 13, Color(1, 1, 1, 0.6)))
 	else:
-		lines.append(_line("Clique, puis clique sur une tour pour l'y poser.", 13, Color("ffe066")))
+		lines.append(_line("Jetable : posée sur une tour, elle sert pour ce niveau", 13, Color("ffe066")))
+		lines.append(_line("puis disparaît. Clique, puis clique sur une tour.", 13, Color("ffe066")))
 	return lines
 
 
@@ -2134,6 +2144,20 @@ func _draw_tutorial() -> void:
 
 # --- Bilan de fin de niveau --------------------------------------------------
 
+## Reliques jetables : celles qui ont servi dans ce niveau disparaissent de l'inventaire.
+func _consume_relics() -> void:
+	var gone := used_relics.duplicate()
+	gone.sort()
+	gone.reverse()  # la plus loin d'abord pour garder les bons index
+	for i in gone:
+		if i < Run.relics.size():
+			Run.relics.remove_at(i)
+	used_relics.clear()
+	for t in towers.values():
+		if is_instance_valid(t):
+			t.relics.clear()
+
+
 ## Rassemble les chiffres du niveau. Le bilan reste affiché jusqu'à ce que le joueur continue.
 func _make_summary(treasure_kept: int) -> void:
 	var rows := []
@@ -2160,6 +2184,7 @@ func _make_summary(treasure_kept: int) -> void:
 		"synergies": Jokers.active_synergies(Run.jokers),
 		"glyphs": glyphs_found,
 		"siege_cards": siege_cards,
+		"relics_used": used_relics.map(func(i): return Relics.get_relic(Run.relics[i])["name"]),
 	}
 
 
@@ -2225,10 +2250,13 @@ func _draw_summary() -> void:
 		notes.append("Mission %s : %s" % ["réussie" if summary["mission_ok"] else "ratée", Missions.get_mission(summary["mission"])["desc"]])
 	if siege:
 		notes.append("Mission spéciale : %s tenues, %d cartes livrées, relique rare garantie" % [_clock(Levels.SIEGE_TIME), summary["siege_cards"]])
+	if not summary["relics_used"].is_empty():
+		notes.append("Reliques consommées : " + ", ".join(summary["relics_used"]))
 	if summary["glyphs"] > 0:
 		notes.append("Glyphes d'éveil ramassés : %d (tu en as %d)" % [summary["glyphs"], Run.glyphs])
 	if not summary["synergies"].is_empty():
 		notes.append("Synergies : " + ", ".join(summary["synergies"]))
+	notes = notes.slice(0, 3)  # place pour 3 lignes au-dessus du bouton
 	for i in notes.size():
 		overlay.draw_string(font, Vector2(p.position.x, p.position.y + 462 + i * 22), notes[i], HORIZONTAL_ALIGNMENT_CENTER, p.size.x, 13,
 			Color("ffcf9f") if i > 0 or summary["mission"] == "" else (Color("6fd36a") if summary["mission_ok"] else Color("ff8a6b")))

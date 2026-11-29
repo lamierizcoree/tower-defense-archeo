@@ -2,7 +2,7 @@ class_name Relics
 extends RefCounted
 ## Les reliques : des artefacts déterrés qu'on place dans les emplacements des tours.
 ## On les gagne dans les récompenses. Pendant un niveau, on les pose dans les tours
-## avec la barre de reliques ; elles reviennent dans l'inventaire au niveau suivant.
+## avec la barre de reliques. Elles sont jetables : une relique posée est consommée à la fin du niveau.
 ##
 ## unlock : rang d'archéologue nécessaire pour trouver la relique (voir profile.gd).
 ##
