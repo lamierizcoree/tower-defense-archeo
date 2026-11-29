@@ -23,7 +23,7 @@ const REST := ["murs", "murs", "arbalete", "baliste", "givre", "mortier", "alamb
 
 const STEPS := [
 	{"title": "Bienvenue au chantier de fouilles !",
-		"text": "Les ennemis sortent des cases vertes et marchent vers la case violette. Chacun qui l'atteint te coûte des vies.\nLes petits points rouges montrent leur chemin.",
+		"text": "Les ennemis sortent des terriers (à gauche) et marchent vers le campement de l'expédition (à droite). Chacun qui l'atteint te coûte des vies.\nLes petits points rouges montrent leur chemin.",
 		"until": "next"},
 	{"title": "1. Pose des murs",
 		"text": "Tu as 5 murs (la case Murs, juste avant tes cartes). Clique sur des cases vides, près des points, pour poser au moins 3 murs.\nObserve les points : le chemin fait un détour.",
