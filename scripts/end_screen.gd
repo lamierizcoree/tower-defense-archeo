@@ -19,7 +19,7 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	draw_rect(Screen.visible_rect(), Color("1d1a22"))
 	var title := "Expédition réussie !" if Run.victory else "L'expédition est perdue"
-	var sub := "Les deux sites de fouilles sont pacifiés." if Run.victory else "Ce qui dormait dans le %s a eu raison de vous." % Run.biome()["name"].to_lower()
+	var sub := "Les trois sites de fouilles sont pacifiés." if Run.victory else "Ce qui dormait dans le %s a eu raison de vous." % Run.biome()["name"].to_lower()
 	draw_string(font, Vector2(0, 160), title, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 40, Color("ffe066") if Run.victory else Color("ff8a7a"))
 	draw_string(font, Vector2(0, 205), sub, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 18, Color(1, 1, 1, 0.8))
 	var lines := [

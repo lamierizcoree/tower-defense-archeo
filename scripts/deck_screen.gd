@@ -51,7 +51,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		counts = Cards.DEFAULT_DECK.duplicate()
 		Profile.set_deck(counts)
 		return
-	var ids := Cards.DATA.keys()
+	var ids := Cards.camp_ids()
 	for i in ids.size():
 		var id: String = ids[i]
 		if not Profile.is_card_unlocked(id):
@@ -83,7 +83,7 @@ func _draw() -> void:
 	var info := "Retire une carte (-) pour en ajouter une autre (+). Main de départ : %d cartes, dont toujours une tour et une carte de murs. +%d cartes après chaque vague." % [Cards.DRAW_START, Cards.DRAW_PER_WAVE]
 	draw_string(font, Vector2(0, 108), problem + "  Sinon, le deck de départ sera utilisé." if problem != "" else info, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 13, Color(1, 0.55, 0.45) if problem != "" else Color(1, 1, 1, 0.55))
 
-	var ids := Cards.DATA.keys()
+	var ids := Cards.camp_ids()
 	var hover := -1
 	for i in ids.size():
 		var id: String = ids[i]

@@ -11,6 +11,7 @@ const SHADOW := Color(0, 0, 0, 0.22)
 const WALL_TEXTURES := {
 	"desert": preload("res://art/sprites/mur_desert.png"),
 	"glace": preload("res://art/sprites/mur_glace.png"),
+	"tombeau": preload("res://art/sprites/mur_tombeau.png"),
 }
 
 ## Couleurs des murs selon le biome.
@@ -19,6 +20,8 @@ const WALL_PALETTES := {
 		"edge": Color("e6c98e"), "base": Color("5e4528")},
 	"glace": {"top": Color("98a6b3"), "mortar": Color("56636f"), "front": Color("66737f"),
 		"edge": Color("c9d6e0"), "base": Color("3b4550"), "snow": Color("f4f8fb")},
+	"tombeau": {"top": Color("a08a68"), "mortar": Color("5e4c36"), "front": Color("6e5a42"),
+		"edge": Color("c8b08a"), "base": Color("3a2e22")},
 }
 
 

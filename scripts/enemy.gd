@@ -55,8 +55,10 @@ const SPRITES := {
 	"pilleur": preload("res://art/sprites/ennemis/pilleur.png"),
 	"scarabee": preload("res://art/sprites/ennemis/scarabee.png"),
 	"colosse_gele": preload("res://art/sprites/ennemis/colosse_gele.png"),
+	"chauve_souris": preload("res://art/sprites/ennemis/chauve_souris.png"),
+	"roi_momie": preload("res://art/sprites/ennemis/roi_momie.png"),
 }
-const TURNING := ["rapide", "fouisseur", "larve", "ibis", "scarabee"]
+const TURNING := ["rapide", "fouisseur", "larve", "ibis", "scarabee", "chauve_souris"]
 const SPRITE_SCALE := 3.0   # taille du sprite = rayon × 3
 
 var last_hit: Node = null    # dernière tour qui l'a touché (bilan de fin de niveau)

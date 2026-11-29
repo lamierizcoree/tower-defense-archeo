@@ -508,9 +508,12 @@ func _in_line(e: Enemy) -> bool:
 
 
 ## Cœur du Colosse gelé : seuls les ennemis ralentis peuvent être visés.
+## Tombeau ancien : seuls les ennemis dans la lumière peuvent être visés.
 func _target_allowed(e: Enemy) -> bool:
 	if e.flies() and data["attack"] == "splash" and not form_val("hits_air", false):
 		return false  # les obus ne touchent pas les ennemis volants
+	if not level.is_lit(e.global_position):
+		return false
 	return not legendary("only_slowed", false) or e.slow_time > 0.0
 
 

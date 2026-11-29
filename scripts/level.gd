@@ -2,8 +2,8 @@ extends Node2D
 ## Un niveau : la grille, les murs, les vagues et l'interface.
 ##
 ## Contrôles :
-##   Clic gauche  : poser un mur, ou jouer la carte choisie (tour sur un mur, piège sur une case libre)
-##   Clic droit   : retirer une tour, sinon un mur (le mur revient dans la réserve)
+##   Clic gauche  : poser un mur, ou jouer la carte choisie (tour ou torche sur un mur, piège sur une case libre)
+##   Clic droit   : retirer une tour ou une torche, sinon un mur (le mur revient dans la réserve)
 ##   1            : mode Mur
 ##   2 à 9, 0     : choisir ou jouer une carte de la main (voir data/cards.gd)
 ##   Espace       : lancer la vague suivante
@@ -84,6 +84,8 @@ var message := ""
 var message_time := 0.0
 var projectiles: Projectiles   # tirs des tours et effets d'impact (projectiles.gd)
 var overlay: Node2D   # calque dessiné par-dessus les tours et les ennemis (fiches d'infos)
+var lighting: Lighting   # tombeau ancien : l'obscurité et les torches (null ailleurs)
+var braziers: Array[Vector2i] = []   # braseros du plan (B), qui bloquent comme des rochers
 
 # Bilan de fin de niveau
 const SUMMARY_SIZE := Vector2(660, 600)
@@ -126,6 +128,12 @@ func _ready() -> void:
 	_say("Joue tes cartes, puis lance la vague")
 	projectiles = Projectiles.new()
 	add_child(projectiles)
+	if biome.get("dark", false):
+		lighting = Lighting.new()
+		lighting.level = self
+		lighting.braziers = braziers
+		add_child(lighting)
+		_say("Il fait noir : pose des torches, les tours ne visent que dans la lumière", 5.0)
 	var layer := CanvasLayer.new()
 	layer.follow_viewport_enabled = true   # suit la mise à l'échelle de l'écran (screen.gd)
 	add_child(layer)
@@ -149,10 +157,12 @@ func _load_layout() -> void:
 		for x in Grid.COLS:
 			var cell := Vector2i(x, y)
 			match rows[y][x]:
-				"#":
+				"#", "B":
 					rocks[cell] = true
 					astar.set_point_solid(cell, true)
 					dig_astar.set_point_solid(cell, true)
+					if rows[y][x] == "B":
+						braziers.append(cell)
 				"~":
 					ice[cell] = true
 				"S":
@@ -384,6 +394,8 @@ func _on_boss_phase(e: Enemy) -> void:
 		for t in towers.values():
 			if is_instance_valid(t) and t.position.distance_to(e.position) <= float(p["freeze_range"]):
 				t.jam(float(p["freeze"]))
+	if lighting and p.has("snuff"):
+		lighting.snuff(e.position, float(p["snuff_range"]), float(p["snuff"]))
 
 
 func _remove_enemy(e: Enemy) -> void:
@@ -506,6 +518,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				_try_place_wall(cell)
 			elif Cards.kind_of(_card_id(selected_card)) == "tower":
 				_try_place_tower(cell, selected_card)
+			elif Cards.kind_of(_card_id(selected_card)) == "light":
+				_try_place_torch(cell, selected_card)
 			else:
 				_try_place_trap(cell, selected_card)
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
@@ -592,6 +606,9 @@ func _try_place_tower(cell: Vector2i, slot: int) -> void:
 	if towers.has(cell):
 		_say("Il y a déjà une tour ici")
 		return
+	if lighting and lighting.torches.has(cell):
+		_say("Une torche occupe ce mur")
+		return
 	var card: Dictionary = Run.deck[hand[slot]]
 	var id: String = Cards.get_card(card["id"])["tower"]
 	var cost := card_cost(hand[slot])
@@ -610,6 +627,45 @@ func _try_place_tower(cell: Vector2i, slot: int) -> void:
 	gold -= cost
 	t.spent = cost
 	_discard_card(slot)
+
+
+## Tombeau ancien : pose la torche d'une carte de la main sur un mur sans tour.
+## Elle éclaire jusqu'à la fin du niveau (voir lighting.gd).
+func _try_place_torch(cell: Vector2i, slot: int) -> void:
+	if lighting == null:
+		_say("Les torches ne servent que dans le tombeau")
+		return
+	if not walls.has(cell):
+		_say("Une torche se pose sur un mur")
+		return
+	if towers.has(cell) or lighting.torches.has(cell):
+		_say("Ce mur est déjà occupé")
+		return
+	var index: int = hand[slot]
+	var cost := card_cost(index)
+	if gold < cost:
+		_say("Pas assez d'or (%d)" % cost)
+		return
+	gold -= cost
+	var card: Dictionary = Run.deck[index]
+	lighting.add_torch(cell, float(Cards.get_card(card["id"])["radius"][card["lvl"]]))
+	_say("Torche allumée")
+	_discard_card(slot)
+
+
+## Rayon de la torche de la carte choisie, en cases (0 si aucune carte Torche n'est choisie).
+func selected_torch_radius() -> float:
+	if selected_card < 0 or selected_card >= hand.size():
+		return 0.0
+	var card: Dictionary = Run.deck[hand[selected_card]]
+	if Cards.kind_of(card["id"]) != "light":
+		return 0.0
+	return float(Cards.get_card(card["id"])["radius"][card["lvl"]])
+
+
+## Vrai si les tours peuvent viser à cet endroit : partout, sauf dans le noir du tombeau.
+func is_lit(pos: Vector2) -> bool:
+	return lighting == null or lighting.is_lit(pos)
 
 
 ## Pose le piège d'une carte de la main sur une case libre (pas sur un mur).
@@ -816,6 +872,9 @@ func _remove_at(cell: Vector2i) -> void:
 		t.queue_free()
 		towers.erase(cell)
 		_update_seals()
+	elif lighting and lighting.torches.has(cell):
+		lighting.remove_torch(cell)   # la carte est déjà dans la défausse
+		_say("Torche retirée")
 	elif walls.has(cell):
 		walls.erase(cell)
 		astar.set_point_solid(cell, false)
@@ -840,6 +899,16 @@ func _setup_deck() -> void:
 	_draw_cards(Cards.DRAW_START)
 	_force_kind("tower", "walls")
 	_force_kind("walls", "tower")
+	if lighting_needed() and _hand_count("light") == 0:
+		# tombeau : toujours une torche dans la main de départ
+		for k in draw_pile.size():
+			if Cards.kind_of(Run.deck[draw_pile[k]]["id"]) == "light":
+				hand.append(draw_pile.pop_at(k))
+				break
+
+
+func lighting_needed() -> bool:
+	return biome.get("dark", false) and not Run.tutorial
 
 
 ## Mélange avec le générateur de l'expédition.
@@ -942,7 +1011,7 @@ func _click_card(slot: int) -> void:
 	upgrade_cell = Vector2i(-1, -1)
 	var id := _card_id(slot)
 	var kind := Cards.kind_of(id)
-	if kind == "tower" or kind == "trap":
+	if kind == "tower" or kind == "trap" or kind == "light":
 		selected_card = -1 if selected_card == slot else slot
 		return
 	var index: int = hand[slot]
@@ -1150,6 +1219,8 @@ func _card_panel(slot: int) -> Array:
 		if c["kind"] == "walls" and Run.has_joker("briques"):
 			lines.append(_line("Briques creuses : +%d mur" % Jokers.BRIQUES_WALLS, 13, Color("ffd54a")))
 		var how := "choisis-la, puis clique sur une case libre" if c["kind"] == "trap" else "clique pour la jouer"
+		if c["kind"] == "light":
+			how = "choisis-la, puis clique sur un mur sans tour"
 		lines.append(_line("Prix : %d or  ·  %s" % [card_cost(hand[slot]), how], 13, Color("ffe066")))
 	return lines
 
@@ -1167,6 +1238,8 @@ func _pile_panel() -> Array:
 			lines.append(_line("  • %s : %s (encore %d vague%s)" % [Cards.get_card(fx["id"])["name"], Cards.describe(fx["id"], fx["lvl"]).split(" pendant")[0], fx["waves"], "s" if fx["waves"] > 1 else ""], 13, Cards.color_of(fx["id"])))
 	if not traps.is_empty():
 		lines.append(_line("Pièges posés : %d" % traps.size(), 13, Cards.KINDS["trap"]["color"]))
+	if lighting:
+		lines.append(_line("Torches posées : %d  ·  les tours ne visent que dans la lumière" % lighting.torches.size(), 13, Cards.KINDS["light"]["color"]))
 	return lines
 
 
