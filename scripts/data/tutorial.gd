@@ -21,8 +21,8 @@ const WAVES := [
 ## Main de départ, puis les cartes piochées après la 1re vague (dans l'ordre).
 const HAND := ["arbalete", "givre", "lampe", "baliste", "mortier"]
 const NEXT_DRAWS := ["pointes", "arbalete", "alambic"]
-## Le reste du deck (pour qu'il fasse 20 cartes, comme un vrai deck).
-const REST := ["arbalete", "baliste", "givre", "mortier", "alambic", "totem", "carabine", "pointes", "lampe", "fournaise", "bobine", "glu"]
+## Le reste du deck (pour qu'il fasse 15 cartes, comme un vrai deck).
+const REST := ["arbalete", "givre", "totem", "carabine", "pointes", "fournaise", "bobine"]
 
 const STEPS := [
 	{"title": "Bienvenue au chantier de fouilles !",
@@ -59,7 +59,7 @@ const STEPS := [
 		"text": "Clique sur une tour posée pour ouvrir son menu : le niveau 2 la renforce, le niveau 3 donne une spécialisation. Ça se paie en or.\nQuand tu es prêt, lance la dernière vague.",
 		"until": "level_over"},
 	{"title": "Bravo, le chantier est sauvé !",
-		"text": "Dernière chose : ton deck. Au camp de base, le bouton « Deck de cartes » permet de choisir tes 20 cartes :\n• au moins une carte de tour, 6 exemplaires au plus par carte ;\n• de nouvelles cartes se débloquent avec ton rang d'archéologue ;\n• après chaque victoire, l'atelier améliore une carte (2 fois au plus) pour toute l'expédition.\nUn bon deck a des tours variées et quelques effets pour les soutenir.",
+		"text": "Dernière chose : ton deck. Au camp de base, le bouton « Deck de cartes » permet de choisir tes 15 cartes :\n• au moins une carte de tour, 6 exemplaires au plus par carte ;\n• de nouvelles cartes se débloquent avec ton rang d'archéologue ;\n• après chaque victoire, l'atelier améliore une carte (2 fois au plus) pour toute l'expédition.\nUn bon deck a des tours variées et quelques effets pour les soutenir.",
 		"until": "end"},
 ]
 

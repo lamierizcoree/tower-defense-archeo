@@ -50,10 +50,9 @@ func load_profile() -> void:
 	for k in saved_deck:
 		if Cards.DATA.has(k):
 			deck[k] = int(saved_deck[k])
-	# Ancien deck avec des cartes qui n'existent plus (cartes de murs) : on complète
-	# avec des cartes du deck de départ pour retrouver 20 cartes.
-	if saved_deck.size() != deck.size() and not deck.is_empty():
-		_fill_deck()
+	# Ancien deck (cartes de murs disparues, deck de 20 cartes) : on le ramène à Cards.DECK_SIZE.
+	if not deck.is_empty():
+		_fit_deck()
 	alloc = {}
 	var saved_alloc: Dictionary = data.get("alloc", {})
 	for k in saved_alloc:
@@ -119,11 +118,22 @@ func is_card_unlocked(id: String) -> bool:
 	return Cards.is_unlocked(id, rank)
 
 
-## Complète le deck jusqu'à Cards.DECK_SIZE avec les cartes du deck de départ.
-func _fill_deck() -> void:
+## Ramène le deck à Cards.DECK_SIZE cartes : retire des exemplaires des cartes les plus
+## nombreuses, ou complète avec les cartes du deck de départ.
+func _fit_deck() -> void:
 	var total := 0
 	for id in deck:
 		total += deck[id]
+	while total > Cards.DECK_SIZE:
+		var most := ""
+		for id in deck:
+			if deck[id] > 0 and (most == "" or deck[id] > deck[most]):
+				most = id
+		deck[most] -= 1
+		total -= 1
+	for id in deck.keys():
+		if deck[id] <= 0:
+			deck.erase(id)
 	var ids := Cards.DEFAULT_DECK.keys()
 	var k := 0
 	var tries := 0

@@ -15,7 +15,7 @@ const UPGRADE_BTN := Rect2(708, 404, 240, 40)
 ## Filtres de la colonne de gauche (voir PagedList) : 10 cartes du deck par page.
 const FILTERS := [
 	["Amélioration", ["_up", "_max"]],
-	["Type", ["tower", "trap", "boost", "curse", "light"]],
+	["Type", ["tower", "trap", "boost", "curse"]],
 	["Élément", ["feu", "gel", "poison", "electrique"]],
 	["Effet", ["monocible", "multicible", "zone", "explosion", "ligne", "ralentit", "anti_air", "soutien"]],
 ]
@@ -46,7 +46,7 @@ func _ready() -> void:
 func _refresh_list() -> void:
 	var idx := []
 	var tags := {}
-	for i in Run.deck.size():
+	for i in _cards():
 		idx.append(i)
 		var t := Cards.tags_of(Run.deck[i]["id"])
 		t.append("_max" if Run.deck[i]["lvl"] >= Cards.MAX_LEVEL else "_up")
@@ -88,8 +88,18 @@ func _stall_blocked(item: Dictionary) -> String:
 
 
 func _can_upgrade(i: int) -> bool:
-	return i >= 0 and i < Run.deck.size() and upgrades_left > 0 and Run.deck[i]["lvl"] < Cards.MAX_LEVEL \
+	return i in _cards() and upgrades_left > 0 and Run.deck[i]["lvl"] < Cards.MAX_LEVEL \
 		and not Run.has_joker("plans")
+
+
+## Cartes présentées à l'atelier (index dans Run.deck) : celles du deck construit au camp.
+## Les torches du tombeau sont ajoutées d'office et ne s'améliorent pas ici.
+func _cards() -> Array:
+	var cards := []
+	for i in Run.deck.size():
+		if Cards.kind_of(Run.deck[i]["id"]) != "light":
+			cards.append(i)
+	return cards
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -151,7 +161,7 @@ func _draw() -> void:
 	if Run.has_joker("plans"):
 		sub = "Plans du maître : tout ton deck est au niveau maximum, l'atelier n'améliore plus rien"
 	draw_string(font, Vector2(0, 76), sub, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 15, Color.WHITE if upgrades_left > 0 else Color(1, 1, 1, 0.55))
-	draw_string(font, Vector2(0, 98), "Ton deck (%d cartes)  ·  Trésor %d" % [Run.deck.size(), Run.treasure], HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 13, Color(1, 1, 1, 0.55))
+	draw_string(font, Vector2(0, 98), "Ton deck (%d cartes)  ·  Trésor %d" % [list.items.size(), Run.treasure], HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 13, Color(1, 1, 1, 0.55))
 
 	list.draw(self, mouse)
 	var page := list.page_items()

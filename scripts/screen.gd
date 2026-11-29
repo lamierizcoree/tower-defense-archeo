@@ -35,6 +35,16 @@ func _ready() -> void:
 	_hint_layer.add_child(_hint)
 	_hint.draw.connect(_draw_hint)
 	refit.call_deferred()
+	# Version web (PWA) : le navigateur garde l'ancienne version en cache. Dès qu'une nouvelle
+	# version est publiée, on l'installe et la page se recharge toute seule.
+	if OS.has_feature("web"):
+		JavaScriptBridge.pwa_update_available.connect(_pwa_update)
+		if JavaScriptBridge.pwa_needs_update():
+			_pwa_update()
+
+
+func _pwa_update() -> void:
+	JavaScriptBridge.pwa_update()
 
 
 ## Recalcule la zone de jeu de l'écran en cours et la transformation du canevas.

@@ -186,7 +186,10 @@ static func deck_card(canvas: CanvasItem, r: Rect2, id: String, lvl: int, hot: b
 		TowerArt.draw_icon(canvas, c["tower"], r.position + Vector2(26, r.size.y / 2), 34.0)
 	else:
 		card_symbol(canvas, c["kind"], r.position + Vector2(26, r.size.y / 2), Color(color, a))
-	canvas.draw_string(font, r.position + Vector2(48, 22), c["name"], HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 52, 14, Color(1, 1, 1, a))
+	var title: String = c["name"]
+	if font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x > r.size.x - 52:
+		title = Cards.short_name(id)   # carte étroite : nom court (« Pieux », « Huile »…)
+	canvas.draw_string(font, r.position + Vector2(48, 22), title, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 52, 14, Color(1, 1, 1, a))
 	canvas.draw_string(font, r.position + Vector2(48, 40), Cards.KINDS[c["kind"]]["name"], HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 52, 11, Color(color, a))
 	canvas.draw_string(font, r.position + Vector2(48, r.size.y - 10), "%d or" % Cards.base_cost(id, lvl), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 0.88, 0.4, a))
 	var stars := "★".repeat(lvl) + "☆".repeat(Cards.MAX_LEVEL - lvl)

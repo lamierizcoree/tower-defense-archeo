@@ -35,7 +35,7 @@ Pour voir les détails, passe la souris :
 Le jeu démarre au camp de base :
 - **Nouvelle expédition** (ou **Continuer** si une expédition est en cours).
 - **Tutoriel** : au tout premier lancement, « Nouvelle expédition » commence par le tutoriel (bouton « Passer le tutoriel » à tout moment), puis l'expédition démarre directement. Ensuite, il ne se relance qu'à la main avec le bouton du camp (en bas à gauche). Un petit niveau guidé en 12 étapes : poser des murs, lire le chemin des ennemis, jouer des cartes (murs, tours, piège), poser une relique jetable, lancer une vague et améliorer une tour, puis construire son deck. Relancé à la main, une expédition en cours est mise de côté et reprend ensuite. Textes et étapes : `scripts/data/tutorial.gd`.
-- **Deck de cartes** : on choisit les 20 cartes de son deck (voir plus bas).
+- **Deck de cartes** : on choisit les 15 cartes de son deck (voir plus bas).
 - **Carnet des reliques et pouvoirs** : la liste de toutes les reliques et de tous les jokers. Les reliques pas encore débloquées sont masquées, avec le rang qui les débloque. Le carnet s'ouvre aussi depuis la carte (bouton en haut à droite).
 - **Améliorations** : on répartit ses points d'amélioration.
 
@@ -112,7 +112,7 @@ Les règles et leurs chiffres sont dans `scripts/data/difficulty.gd`.
    - ☠ boss : 5 vagues, le boss arrive à la dernière.
 2. **Le niveau** : on repart d'une grille vide avec de l'or neuf, 5 murs et une nouvelle main de cartes (voir « Le deck de cartes »). Les vies, elles, se gardent d'un niveau à l'autre.
 3. **La récompense** : 1 carte parmi 3 (joker ou relique), ou passer pour gagner 3 vies. On garde 5 jokers et 8 reliques au maximum : au-delà, il faut en abandonner un.
-4. **L'atelier de cartes** : après chaque victoire, on améliore une carte du deck. On peut aussi graver une relique (elle est détruite) pour une amélioration de plus, et acheter une relique ou un joker à l'étal avec le trésor.
+4. **L'atelier de cartes** : après chaque victoire, on améliore une carte du deck construit au camp (les Torches du tombeau, ajoutées d'office, n'y sont pas proposées). On peut aussi graver une relique (elle est détruite) pour une amélioration de plus, et acheter une relique ou un joker à l'étal avec le trésor.
 5. **Le bilan** : à la fin de chaque niveau réussi, un bilan montre les ennemis vaincus, les fuites, l'or gagné, le trésor gardé, le score, et les dégâts de chaque tour (la meilleure est marquée d'une étoile). Espace ou clic pour continuer.
 6. **Le trésor** : à la fin de chaque niveau, la moitié de l'or restant devient du trésor, qui se garde pour toute l'expédition. On le dépense chez le marchand et dans certains événements. Une relique ou un joker gagné sans place libre est revendu automatiquement en trésor.
 7. Après le boss du désert, on passe à la glace. Après le boss de la glace, l'expédition est réussie.
@@ -260,7 +260,7 @@ Chaque joker appartient à un **clan**. Avoir 2 puis 3 jokers d'un même clan do
 
 ## Le deck de cartes
 
-On ne pose plus les tours avec un budget libre : on joue des **cartes**, piochées dans un deck de 20 cartes, et chaque carte coûte de l'or selon sa puissance.
+On ne pose plus les tours avec un budget libre : on joue des **cartes**, piochées dans un deck de 15 cartes, et chaque carte coûte de l'or selon sa puissance.
 
 - **Au début de chaque niveau** : tout le deck est mélangé, on pioche **5 cartes** (toujours au moins une carte de tour) et on a **5 murs** dans la réserve. L'or de départ est de 60 au 1er niveau, +5 par niveau.
 - **Après chaque vague** : on pioche **3 cartes** de plus et on gagne **3 murs**. La main contient 9 cartes au maximum (une carte piochée en trop part dans la défausse).
@@ -281,7 +281,7 @@ On ne pose plus les tours avec un budget libre : on joue des **cartes**, pioché
 
 Un effet joué entre deux vagues compte à partir de la vague suivante ; joué pendant une vague, cette vague compte. Les ibis volent au-dessus des pièges. Chaque ennemi déclenche un piège une fois par vague.
 
-**Construire son deck** (camp de base, bouton « Deck de cartes ») : 20 cartes exactement, 6 exemplaires au plus par carte, au moins une carte de tour. Les cartes se débloquent avec le rang d'archéologue (colonne « Rang »). Deck de départ : 3 Arbalètes, 1 Carabine, 2 Givres, 2 Balistes, 2 Mortiers, 2 Alambics, 1 Totem, 1 Fournaise, 1 Bobine, 3 Fosses à pieux, 2 Huiles de lampe. Un ancien deck sauvegardé avec des cartes de murs est complété avec des cartes du deck de départ.
+**Construire son deck** (camp de base, bouton « Deck de cartes ») : 15 cartes exactement, 6 exemplaires au plus par carte, au moins une carte de tour. Les cartes se débloquent avec le rang d'archéologue (colonne « Rang »). Deck de départ : 3 Arbalètes, 1 Carabine, 2 Givres, 1 Baliste, 1 Mortier, 1 Alambic, 1 Totem, 1 Fournaise, 1 Bobine, 2 Fosses à pieux, 1 Huile de lampe. Un ancien deck sauvegardé (cartes de murs, 20 cartes) est ramené à 15 cartes automatiquement.
 
 **Étiquettes (tags)** : chaque carte a des étiquettes (son type, sa tour, et ce qu'elle fait : Tir, Monocible, Multicible, Feu, Électrique, Glace, Ralentit, Poison, Explosion, Zone, Piège…). Les jokers et reliques liés à une mécanique demandent des étiquettes, et ne sont proposés (récompenses, marchand, atelier, événements) que si le deck de l'expédition les contient : pas d'Artilleur sans Mortier dans le deck, pas de joker duo sans ses deux éléments (Sang corrompu demande Glace et Poison), pas de Cœur du Colosse gelé sans Givre. L'infobulle du joker indique ce qu'il demande. Les étiquettes sont dans `scripts/tower_types.gd` (tours) et `scripts/data/cards.gd` (autres cartes), les demandes dans le champ `needs` des jokers.
 
