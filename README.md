@@ -112,7 +112,7 @@ Les règles et leurs chiffres sont dans `scripts/data/difficulty.gd`.
    - ☠ boss : 5 vagues, le boss arrive à la dernière.
 2. **Le niveau** : on repart d'une grille vide avec de l'or neuf, 5 murs et une nouvelle main de cartes (voir « Le deck de cartes »). Les vies, elles, se gardent d'un niveau à l'autre.
 3. **La récompense** : 1 carte parmi 3 (joker ou relique), ou passer pour gagner 3 vies. On garde 5 jokers et 8 reliques au maximum : au-delà, il faut en abandonner un.
-4. **L'atelier de cartes** : après chaque victoire, on améliore une carte du deck. On peut aussi graver une relique (elle est détruite) pour une amélioration de plus, et acheter une relique ou un joker à l'étal avec le trésor.
+4. **L'atelier de cartes** : après chaque victoire, on améliore une carte du deck construit au camp (les Torches du tombeau, ajoutées d'office, n'y sont pas proposées). On peut aussi graver une relique (elle est détruite) pour une amélioration de plus, et acheter une relique ou un joker à l'étal avec le trésor.
 5. **Le bilan** : à la fin de chaque niveau réussi, un bilan montre les ennemis vaincus, les fuites, l'or gagné, le trésor gardé, le score, et les dégâts de chaque tour (la meilleure est marquée d'une étoile). Espace ou clic pour continuer.
 6. **Le trésor** : à la fin de chaque niveau, la moitié de l'or restant devient du trésor, qui se garde pour toute l'expédition. On le dépense chez le marchand et dans certains événements. Une relique ou un joker gagné sans place libre est revendu automatiquement en trésor.
 7. Après le boss du désert, on passe à la glace. Après le boss de la glace, l'expédition est réussie.
