@@ -35,26 +35,36 @@ Pour voir les détails, passe la souris :
 Le jeu démarre au camp de base :
 - **Nouvelle expédition** (ou **Continuer** si une expédition est en cours).
 - **Tutoriel** : au tout premier lancement, « Nouvelle expédition » commence par le tutoriel (bouton « Passer le tutoriel » à tout moment), puis l'expédition démarre directement. Ensuite, il ne se relance qu'à la main avec le bouton du camp (en bas à gauche). Un petit niveau guidé en 12 étapes : poser des murs, lire le chemin des ennemis, jouer des cartes (murs, tours, piège), poser une relique jetable, lancer une vague et améliorer une tour, puis construire son deck. Relancé à la main, une expédition en cours est mise de côté et reprend ensuite. Textes et étapes : `scripts/data/tutorial.gd`.
-- **Deck de cartes** : on choisit les 15 cartes de son deck (voir plus bas).
+- **Deck de cartes** : on choisit les cartes de son deck, 10 au départ et jusqu'à 15 avec le rang d'architecte (voir plus bas).
 - **Carnet des reliques et pouvoirs** : la liste de toutes les reliques et de tous les jokers. Les reliques pas encore débloquées sont masquées, avec le rang qui les débloque. Le carnet s'ouvre aussi depuis la carte (bouton en haut à droite).
 - **Améliorations** : on répartit ses points d'amélioration.
 
 ### Progression
 
-- **Rang d'archéologue** : +1 à chaque niveau réussi, toutes expéditions confondues. Chaque rang débloque de nouvelles reliques, qui peuvent alors apparaître dans les récompenses.
+- **Rang d'architecte** (progression façon roguelike, `scripts/data/ranks.gd`) : au départ, on n'a que les tours de base sans élément (Arbalète, Baliste, Mortier, Carabine), la Fosse à pieux, l'Huile de lampe et un deck de **10 cartes**. L'expérience d'architecte, c'est le **score** gagné, toutes expéditions confondues (voir « Score » plus bas) : une belle expédition fait monter plus vite. Chaque rang débloque **une** chose, en alternant : une tour spéciale, une place de plus dans le deck (jusqu'à 15), un joker spécial, une relique spéciale, une nouvelle carte. Les 3 premiers rangs coûtent 2 000 de score, puis le coût monte de 1 000 tous les 3 rangs (219 000 au total ; une expédition complète rapporte environ 23 000, plus les primes). Réglages : `COST_UNIT`, `FIRST_COST`, `COST_EVERY` dans `scripts/data/ranks.gd`. Le détail est dans le carnet (onglet « Rangs », ou clic sur la ligne du rang au camp). Une place de deck gagnée est remplie toute seule (tour spéciale débloquée d'abord).
 
-| Rang | Reliques débloquées |
-|---|---|
-| 0 | Pointe de silex, Plume de vautour, Lentille fêlée, Amulette de bronze, Rouage ancien, Scarabée d'or |
-| 2 | Longue-vue de cuivre |
-| 4 | Ambre fossile |
-| 5 | Sceau de granit, Lance du Pharaon |
-| 6 | Sablier de quartz |
-| 8 | Œil de faucon |
-| 10 | Couronne du Scarabée-Roi |
-| 12 | Cristal des glaces |
-| 15 | Cœur du Colosse gelé |
+| Rang | Déblocage | Rang | Déblocage |
+|---|---|---|---|
+| 1 | Tour Givre | 17 | Deck de 14 cartes |
+| 2 | Deck de 11 cartes | 18 | Joker Architecte fou |
+| 3 | Joker Écho | 19 | Relique Lance du Pharaon |
+| 4 | Relique Longue-vue de cuivre | 20 | Carte Malédiction des os |
+| 5 | Carte Résine collante | 21 | Tour Totem |
+| 6 | Tour Alambic | 22 | Deck de 15 cartes |
+| 7 | Deck de 12 cartes | 23 | Joker Esprit de meute |
+| 8 | Joker Sablier ancien | 24 | Relique Sablier de quartz |
+| 9 | Relique Ambre fossile | 25 | Joker Pacte d'airain |
+| 10 | Carte Pierre à aiguiser | 26 | Relique Œil de faucon |
+| 11 | Tour Fournaise | 27 | Joker Dernier carré |
+| 12 | Deck de 13 cartes | 28 | Relique Couronne du Scarabée-Roi |
+| 13 | Joker Écrin double | 29 | Joker Plans du maître |
+| 14 | Relique Sceau de granit | 30 | Relique Cristal des glaces |
+| 15 | Carte Bandelettes lourdes | 31 | Joker L'Ermite |
+| 16 | Tour Bobine | 32 | Relique Cœur du Colosse gelé |
 
+Les autres jokers et reliques sont disponibles dès le départ. Comme avant, un joker ou une relique n'est proposé que si le deck a les bonnes étiquettes (pas de joker de Givre sans Givre). Un ancien profil garde sa progression : son score cumulé devient de l'expérience.
+
+- **Score (prime à l'efficacité)** : chaque ennemi tué rapporte ses points (x3 pour un élite). À la fin d'un niveau réussi : +100 par numéro de monde (100, 200, 300) ; **-5 % du score des ennemis du niveau par vie perdue** (au plus tout ce score) ; **+25 % si aucune vie perdue** ; et **+10 % par niveau sans vie perdue d'affilée** juste avant celui-ci (jusqu'à +100 %). Une vie perdue remet la série à zéro. Le bilan de fin de niveau détaille ce calcul. Réglages en haut de `scripts/run_state.gd` (`LIFE_LOST_PCT`, `PERFECT_PCT`, `STREAK_PCT`, `STREAK_MAX`).
 - **Points d'amélioration** : le score de chaque expédition s'ajoute au score cumulé, qui donne des points. Chaque point coûte plus cher que le précédent : les 4 premiers coûtent 1 000 de score (environ une expédition réussie), puis chaque point coûte 250 de plus que le précédent. On peut utiliser au plus 50 points, et les redistribuer librement entre deux expéditions.
 
 | Points | Score cumulé nécessaire | Environ (expéditions réussies) |
@@ -280,7 +290,7 @@ Chaque joker appartient à un **clan**. Avoir 2 puis 3 jokers d'un même clan do
 
 ## Le deck de cartes
 
-On ne pose plus les tours avec un budget libre : on joue des **cartes**, piochées dans un deck de 15 cartes, et chaque carte coûte de l'or selon sa puissance.
+On ne pose plus les tours avec un budget libre : on joue des **cartes**, piochées dans un deck de 10 à 15 cartes (selon le rang d'architecte), et chaque carte coûte de l'or selon sa puissance.
 
 - **Au début de chaque niveau** : tout le deck est mélangé, on pioche **5 cartes** (toujours au moins une carte de tour) et on a **5 murs** dans la réserve. L'or de départ est de 60 au 1er niveau, +5 par niveau.
 - **Après chaque vague** : on pioche **3 cartes** de plus et on gagne **3 murs**. La main contient 9 cartes au maximum (une carte piochée en trop part dans la défausse).
@@ -291,17 +301,18 @@ On ne pose plus les tours avec un budget libre : on joue des **cartes**, pioché
 
 | Carte | Type | Prix | Effet | Amélioration 1 | Amélioration 2 | Rang |
 |---|---|---|---|---|---|---|
-| Arbalète, Baliste, Mortier, Givre, Alambic, Totem, Carabine, Fournaise, Bobine | Tour | prix de la tour | Pose la tour sur un mur | 30 % moins chère | Arrive au niveau 2 | 0 |
+| Arbalète, Baliste, Mortier, Carabine | Tour | prix de la tour | Pose la tour sur un mur | 30 % moins chère | Arrive au niveau 2 | 0 |
+| Givre, Alambic, Fournaise, Bobine, Totem | Tour | prix de la tour | Pose la tour sur un mur | 30 % moins chère | Arrive au niveau 2 | 1, 6, 11, 16, 21 |
 | Fosse à pieux | Piège | 8 | 30 dégâts à chaque ennemi qui passe, 1 vague | 40 dégâts, 2 vagues | 50 dégâts, 3 vagues | 0 |
 | Huile de lampe | Bonus tours | 10 | Tours +25 % de cadence, 1 vague | 2 vagues | 3 vagues | 0 |
-| Résine collante | Piège | 6 | Ralentit de 50 % pendant 2 s, 1 vague | 2,5 s, 2 vagues | 3 s, 3 vagues | 2 |
-| Pierre à aiguiser | Bonus tours | 10 | Tours +25 % de dégâts, 1 vague | 2 vagues | 3 vagues | 3 |
-| Bandelettes lourdes | Malus ennemis | 10 | Ennemis 20 % plus lents, 1 vague | 2 vagues | 3 vagues | 5 |
-| Malédiction des os | Malus ennemis | 12 | Ennemis +20 % de dégâts subis, 1 vague | 2 vagues | 3 vagues | 7 |
+| Résine collante | Piège | 6 | Ralentit de 50 % pendant 2 s, 1 vague | 2,5 s, 2 vagues | 3 s, 3 vagues | 5 |
+| Pierre à aiguiser | Bonus tours | 10 | Tours +25 % de dégâts, 1 vague | 2 vagues | 3 vagues | 10 |
+| Bandelettes lourdes | Malus ennemis | 10 | Ennemis 20 % plus lents, 1 vague | 2 vagues | 3 vagues | 15 |
+| Malédiction des os | Malus ennemis | 12 | Ennemis +20 % de dégâts subis, 1 vague | 2 vagues | 3 vagues | 20 |
 
 Un effet joué entre deux vagues compte à partir de la vague suivante ; joué pendant une vague, cette vague compte. Les ibis volent au-dessus des pièges. Chaque ennemi déclenche un piège une fois par vague.
 
-**Construire son deck** (camp de base, bouton « Deck de cartes ») : 15 cartes exactement, 6 exemplaires au plus par carte, au moins une carte de tour. Les cartes se débloquent avec le rang d'archéologue (colonne « Rang »). Deck de départ : 3 Arbalètes, 1 Carabine, 2 Givres, 1 Baliste, 1 Mortier, 1 Alambic, 1 Totem, 1 Fournaise, 1 Bobine, 2 Fosses à pieux, 1 Huile de lampe. Un ancien deck sauvegardé (cartes de murs, 20 cartes) est ramené à 15 cartes automatiquement.
+**Construire son deck** (camp de base, bouton « Deck de cartes ») : 10 cartes exactement au départ, puis 11 à 15 selon le rang d'architecte, 6 exemplaires au plus par carte, au moins une carte de tour. Les cartes se débloquent avec le rang d'architecte (colonne « Rang »). Deck de départ (10 cartes) : 3 Arbalètes, 2 Balistes, 2 Mortiers, 1 Carabine, 1 Fosse à pieux, 1 Huile de lampe ; chaque place en plus ajoute une tour spéciale débloquée (Givre, Alambic, Fournaise, Bobine, Totem), sinon une Arbalète. Un ancien deck sauvegardé est ramené automatiquement à la taille du rang, sans les cartes pas encore débloquées.
 
 **Étiquettes (tags)** : chaque carte a des étiquettes (son type, sa tour, et ce qu'elle fait : Tir, Monocible, Multicible, Feu, Électrique, Glace, Ralentit, Poison, Explosion, Zone, Piège…). Les jokers et reliques liés à une mécanique demandent des étiquettes, et ne sont proposés (récompenses, marchand, atelier, événements) que si le deck de l'expédition les contient : pas d'Artilleur sans Mortier dans le deck, pas de joker duo sans ses deux éléments (Sang corrompu demande Glace et Poison), pas de Cœur du Colosse gelé sans Givre. L'infobulle du joker indique ce qu'il demande. Les étiquettes sont dans `scripts/tower_types.gd` (tours) et `scripts/data/cards.gd` (autres cartes), les demandes dans le champ `needs` des jokers.
 

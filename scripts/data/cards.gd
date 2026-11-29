@@ -3,7 +3,8 @@ extends RefCounted
 ## Les cartes du deck. On ne pose plus les tours avec un budget libre : chaque niveau,
 ## on pioche une main dans son deck et on joue des cartes en payant leur prix en or.
 ##
-## - Deck de DECK_SIZE cartes, construit au camp de base parmi les cartes débloquées.
+## - Deck de 10 à 15 cartes (la taille monte avec le rang d'architecte, voir data/ranks.gd),
+##   construit au camp de base parmi les cartes débloquées.
 ## - Main de départ : DRAW_START cartes, avec au moins une carte de tour.
 ##   Puis DRAW_PER_WAVE cartes de plus après chaque vague. Main limitée à HAND_MAX.
 ## - Pioche vide : la défausse est remélangée et forme une nouvelle pioche.
@@ -26,7 +27,6 @@ extends RefCounted
 ## de leur tour. Les jokers et les reliques qui demandent des étiquettes ("needs") ne sont
 ## proposés que si le deck de l'expédition en contient (voir deck_tags et needs_met).
 
-const DECK_SIZE := 15
 const DRAW_START := 5
 const DRAW_PER_WAVE := 3
 const HAND_MAX := 9
@@ -45,40 +45,61 @@ const KINDS := {
 	"light": {"name": "Lumière", "color": Color("ffb347")},
 }
 
-## Ordre d'affichage. unlock = rang d'archéologue nécessaire.
+## Ordre d'affichage. Les cartes se débloquent avec le rang d'architecte (voir data/ranks.gd).
 ## Pour les cartes à durée, "waves" donne le nombre de vagues par niveau d'amélioration (0, 1, 2).
 ## camp = false : la carte ne se prend pas au camp (les torches arrivent avec le tombeau).
 const DATA := {
-	"arbalete": {"name": "Arbalète", "kind": "tower", "tower": "arbalete", "unlock": 0},
-	"baliste": {"name": "Baliste", "kind": "tower", "tower": "baliste", "unlock": 0},
-	"mortier": {"name": "Mortier", "kind": "tower", "tower": "mortier", "unlock": 0},
-	"givre": {"name": "Givre", "kind": "tower", "tower": "givre", "unlock": 0},
-	"alambic": {"name": "Alambic", "kind": "tower", "tower": "alambic", "unlock": 0},
-	"totem": {"name": "Totem", "kind": "tower", "tower": "totem", "unlock": 0},
-	"carabine": {"name": "Carabine", "kind": "tower", "tower": "carabine", "unlock": 0},
-	"fournaise": {"name": "Fournaise", "kind": "tower", "tower": "fournaise", "unlock": 0},
-	"bobine": {"name": "Bobine", "kind": "tower", "tower": "bobine", "unlock": 0},
-	"pointes": {"name": "Fosse à pieux", "short": "Pieux", "kind": "trap", "cost": 8, "unlock": 0,
+	"arbalete": {"name": "Arbalète", "kind": "tower", "tower": "arbalete"},
+	"baliste": {"name": "Baliste", "kind": "tower", "tower": "baliste"},
+	"mortier": {"name": "Mortier", "kind": "tower", "tower": "mortier"},
+	"givre": {"name": "Givre", "kind": "tower", "tower": "givre"},
+	"alambic": {"name": "Alambic", "kind": "tower", "tower": "alambic"},
+	"totem": {"name": "Totem", "kind": "tower", "tower": "totem"},
+	"carabine": {"name": "Carabine", "kind": "tower", "tower": "carabine"},
+	"fournaise": {"name": "Fournaise", "kind": "tower", "tower": "fournaise"},
+	"bobine": {"name": "Bobine", "kind": "tower", "tower": "bobine"},
+	"pointes": {"name": "Fosse à pieux", "short": "Pieux", "kind": "trap", "cost": 8,
 		"damage": [30.0, 40.0, 50.0], "waves": [1, 2, 3], "tags": ["piege"]},
-	"lampe": {"name": "Huile de lampe", "short": "Huile", "kind": "boost", "cost": 10, "unlock": 0,
+	"lampe": {"name": "Huile de lampe", "short": "Huile", "kind": "boost", "cost": 10,
 		"rate": 0.25, "waves": [1, 2, 3], "tags": ["bonus"]},
-	"glu": {"name": "Résine collante", "short": "Résine", "kind": "trap", "cost": 6, "unlock": 2,
+	"glu": {"name": "Résine collante", "short": "Résine", "kind": "trap", "cost": 6,
 		"slow": 0.5, "slow_time": [2.0, 2.5, 3.0], "waves": [1, 2, 3], "tags": ["piege", "ralentit"]},
-	"aiguiser": {"name": "Pierre à aiguiser", "short": "Aiguiser", "kind": "boost", "cost": 10, "unlock": 3,
+	"aiguiser": {"name": "Pierre à aiguiser", "short": "Aiguiser", "kind": "boost", "cost": 10,
 		"damage": 0.25, "waves": [1, 2, 3], "tags": ["bonus"]},
-	"lenteur": {"name": "Bandelettes lourdes", "short": "Bandelettes", "kind": "curse", "cost": 10, "unlock": 5,
+	"lenteur": {"name": "Bandelettes lourdes", "short": "Bandelettes", "kind": "curse", "cost": 10,
 		"speed": 0.8, "waves": [1, 2, 3], "tags": ["malus", "ralentit"]},
-	"fragilite": {"name": "Malédiction des os", "short": "Os maudits", "kind": "curse", "cost": 12, "unlock": 7,
+	"fragilite": {"name": "Malédiction des os", "short": "Os maudits", "kind": "curse", "cost": 12,
 		"vulnerable": 0.2, "waves": [1, 2, 3], "tags": ["malus"]},
-	"torche": {"name": "Torche", "kind": "light", "cost": 4, "unlock": 0, "camp": false,
+	"torche": {"name": "Torche", "kind": "light", "cost": 4, "camp": false,
 		"radius": [2.5, 3.0, 3.5], "tags": ["lumiere"]},
 }
 
-## Deck de départ, si le joueur n'en a pas construit (15 cartes).
-const DEFAULT_DECK := {
-	"arbalete": 3, "carabine": 1, "givre": 2, "baliste": 1, "mortier": 1,
-	"alambic": 1, "totem": 1, "fournaise": 1, "bobine": 1, "pointes": 2, "lampe": 1,
+## Deck de départ (10 cartes) : seulement des cartes disponibles dès le rang 0.
+const BASE_DECK := {
+	"arbalete": 3, "baliste": 2, "mortier": 2, "carabine": 1, "pointes": 1, "lampe": 1,
 }
+## Places en plus du deck de départ (deck de 11 à 15 cartes) : les tours spéciales débloquées,
+## dans cet ordre, puis des Arbalètes.
+const EXTRA_DECK := ["givre", "alambic", "fournaise", "bobine", "totem"]
+
+
+## Deck de départ pour une taille de deck donnée, avec les cartes débloquées au rang donné.
+static func default_deck(size: int, rank: int) -> Dictionary:
+	var counts := BASE_DECK.duplicate()
+	var extra := size - base_total()
+	for id in EXTRA_DECK:
+		if extra > 0 and is_unlocked(id, rank):
+			counts[id] = int(counts.get(id, 0)) + 1
+			extra -= 1
+	counts["arbalete"] += maxi(0, extra)
+	return counts
+
+
+static func base_total() -> int:
+	var n := 0
+	for id in BASE_DECK:
+		n += BASE_DECK[id]
+	return n
 
 
 static func get_card(id: String) -> Dictionary:
@@ -239,11 +260,16 @@ static func _num(x: float) -> String:
 
 
 static func is_unlocked(id: String, rank: int) -> bool:
-	return rank >= int(DATA[id].get("unlock", 0))
+	return rank >= Ranks.unlock_rank("card", id)
+
+
+## Rang d'architecte qui débloque la carte (0 : dès le départ).
+static func unlock_rank(id: String) -> int:
+	return Ranks.unlock_rank("card", id)
 
 
 ## Pourquoi ce deck n'est pas jouable ("" s'il est bon).
-static func deck_problem(counts: Dictionary) -> String:
+static func deck_problem(counts: Dictionary, size: int) -> String:
 	var total := 0
 	var towers := 0
 	for id in counts:
@@ -251,8 +277,8 @@ static func deck_problem(counts: Dictionary) -> String:
 		total += n
 		if kind_of(id) == "tower":
 			towers += n
-	if total != DECK_SIZE:
-		return "Le deck doit contenir %d cartes (%d pour l'instant)." % [DECK_SIZE, total]
+	if total != size:
+		return "Le deck doit contenir %d cartes (%d pour l'instant)." % [size, total]
 	if towers == 0:
 		return "Il faut au moins une carte de tour."
 	return ""

@@ -312,6 +312,11 @@ static func color_of(id: String) -> Color:
 
 ## Vrai si le deck (ses étiquettes, voir Cards.deck_tags) permet de profiter du joker.
 ## Sans étiquettes (hors expédition), tout joker convient.
+## Joker débloqué par le rang d'architecte (voir data/ranks.gd) ?
+static func is_unlocked(id: String) -> bool:
+	return Profile.rank >= Ranks.unlock_rank("joker", id)
+
+
 static func fits_deck(id: String, deck_tags: Dictionary) -> bool:
 	return Cards.needs_met(DATA[id].get("needs", []), deck_tags)
 
@@ -327,7 +332,7 @@ static func draw_choices(rng: RandomNumberGenerator, held: Array, rare_slots: in
 	for rar in RARITIES:
 		pools[rar] = []
 	for id in DATA:
-		if not id in held and fits_deck(id, deck_tags):
+		if not id in held and is_unlocked(id) and fits_deck(id, deck_tags):
 			pools[DATA[id]["rarity"]].append(id)
 	var weights := Relics.lucky_weights(WEIGHTS, luck, MAX_LUCK_WEIGHTS)
 	var result: Array[String] = []

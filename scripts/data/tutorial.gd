@@ -19,10 +19,11 @@ const WAVES := [
 	{"enemies": ["eclaireur", "eclaireur", "rapide", "eclaireur", "rapide", "eclaireur", "rapide", "eclaireur"], "hp_mult": 0.9},
 ]
 ## Main de départ, puis les cartes piochées après la 1re vague (dans l'ordre).
-const HAND := ["arbalete", "givre", "lampe", "baliste", "mortier"]
-const NEXT_DRAWS := ["pointes", "arbalete", "alambic"]
-## Le reste du deck (pour qu'il fasse 15 cartes, comme un vrai deck).
-const REST := ["arbalete", "givre", "totem", "carabine", "pointes", "fournaise", "bobine"]
+## Seulement des cartes du deck de départ : les tours spéciales se débloquent avec le rang d'architecte.
+const HAND := ["arbalete", "baliste", "lampe", "arbalete", "mortier"]
+const NEXT_DRAWS := ["pointes", "arbalete", "carabine"]
+## Le reste du deck (pour qu'il fasse 10 cartes, comme le deck de départ).
+const REST := ["baliste", "mortier"]
 
 const STEPS := [
 	{"title": "Bienvenue au chantier de fouilles !",
@@ -41,7 +42,7 @@ const STEPS := [
 		"text": "Tes actions viennent de ta main de cartes (sous la grille, ou à droite sur écran large). Chaque carte coûte de l'or.\nClique sur la carte Arbalète (elle s'encadre en jaune), puis clique sur un de tes murs : la tour se pose dessus.\nChoisis un mur collé au chemin. Le cercle bleu montre la portée.",
 		"until": "tower"},
 	{"title": "5. Une deuxième tour",
-		"text": "Pose aussi le Givre : il ralentit tous les ennemis à sa portée, donc les autres tours tirent plus longtemps.\nSurvole une tour ou une carte pour voir ses chiffres.",
+		"text": "Pose aussi la Baliste : elle tire lentement, mais ses gros carreaux font très mal et portent loin.\nSurvole une tour ou une carte pour voir ses chiffres.",
 		"until": "two_towers"},
 	{"title": "6. Une relique jetable",
 		"text": "Tu as déterré une Pointe de silex (barre Reliques, sous tes cartes). Clique dessus, puis sur une de tes tours : +15 % de dégâts.\nAttention, une relique est jetable : une fois posée, elle reste sur la tour jusqu'à la fin du niveau, puis elle disparaît. Une seule relique par tour.\nGarde les meilleures pour te sortir d'un niveau difficile !",
@@ -59,7 +60,7 @@ const STEPS := [
 		"text": "Clique sur une tour posée pour ouvrir son menu : le niveau 2 la renforce, le niveau 3 donne une spécialisation. Ça se paie en or.\nQuand tu es prêt, lance la dernière vague.",
 		"until": "level_over"},
 	{"title": "Bravo, le chantier est sauvé !",
-		"text": "Dernière chose : ton deck. Au camp de base, le bouton « Deck de cartes » permet de choisir tes 15 cartes :\n• au moins une carte de tour, 6 exemplaires au plus par carte ;\n• de nouvelles cartes se débloquent avec ton rang d'archéologue ;\n• après chaque victoire, l'atelier améliore une carte (2 fois au plus) pour toute l'expédition.\nUn bon deck a des tours variées et quelques effets pour les soutenir.",
+		"text": "Dernière chose : ton deck. Au camp de base, le bouton « Deck de cartes » permet de choisir tes 10 cartes :\n• au moins une carte de tour, 6 exemplaires au plus par carte ;\n• ton score fait monter ton rang d'architecte (prime si tu finis un niveau sans perdre de vie, encore plus en série) : chaque rang débloque une tour spéciale (Givre, Alambic…), une place de plus dans le deck (15 au plus), un joker, une relique ou une carte ;\n• après chaque victoire, l'atelier améliore une carte (2 fois au plus) pour toute l'expédition.\nUn bon deck a des tours variées et quelques effets pour les soutenir.",
 		"until": "end"},
 ]
 

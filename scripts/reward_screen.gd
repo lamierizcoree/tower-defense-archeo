@@ -150,11 +150,13 @@ func _draw() -> void:
 		title = "Tu as déjà %d reliques : clique sur celle à abandonner" % Relics.MAX_HELD
 	draw_string(font, Vector2(0, 60), title, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 28, Color.WHITE)
 	draw_string(font, Vector2(0, 95), "Vies %d    Score %d    Reliques %d/%d" % [Run.lives, Run.score, Run.relics.size(), Relics.MAX_HELD], HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 16, Color(1, 1, 1, 0.7))
-	if not Run.new_unlocks.is_empty():
+	if not Run.new_ranks.is_empty():
 		var names := []
-		for id in Run.new_unlocks:
-			names.append(Relics.get_relic(id)["name"])
-		var text := "Rang %d atteint ! Nouvelle relique débloquée : %s" % [Profile.rank, ", ".join(names)]
+		for n in Run.new_ranks:
+			names.append(Ranks.entry_name(n))
+		var text := "Rang d'architecte %d atteint ! Débloqué : %s" % [Profile.rank, ", ".join(names)]
+		if Ranks.TABLE[Run.new_ranks.back() - 1]["kind"] in ["tower", "card", "deck"]:
+			text += " (pour ton deck, au camp de base)"
 		draw_string(font, Vector2(0, 142 if node_type == "boss" else 128), text, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 15, Color("ffd54a"))
 	if node_type == "boss" and not Run.fossils.is_empty():
 		var f := Fossils.get_fossil(Run.fossils.back())

@@ -30,10 +30,15 @@ var difficulty := 0                 # niveau de difficulté de l'expédition (vo
 var difficulty_unlocked_now := false  # cette expédition a débloqué un nouveau niveau
 var score_bonus := 0                # score ajouté par la difficulté à la fin
 var boss_killed := false            # le boss du niveau en cours a-t-il été tué ?
-var new_unlocks: Array[String] = []   # reliques débloquées au dernier niveau réussi
+var perfect_streak := 0            # niveaux réussis d'affilée sans perdre de vie
+var score_xp_given := 0             # part du score déjà donnée en expérience d'architecte
+var last_level_score := {}          # détail du score du dernier niveau réussi (voir level_score)
+var new_ranks: Array = []           # rangs d'architecte atteints au dernier niveau réussi (voir data/ranks.gd)
+var run_ranks: Array = []           # tous les rangs atteints pendant cette expédition
 var points_gained := 0               # points d'amélioration gagnés à la fin de l'expédition
 var finished := false
 var codex_return := "res://scenes/hub.tscn"   # écran où revenir en quittant le carnet
+var codex_tab := 0                  # onglet ouvert à l'arrivée dans le carnet
 var forge_free := false             # fusion offerte par le feu de camp
 var deck: Array = []                # cartes de l'expédition : {"id", "lvl"} (voir data/cards.gd)
 var glyphs := 0                     # glyphes d'éveil : lâchés par les élites et les boss
@@ -49,13 +54,26 @@ var altars: Array[String] = []      # les 3 autels du sanctuaire de cette expéd
 var tutorial := false               # le tutoriel est en cours (voir data/tutorial.gd)
 var tutorial_first_run := false     # tutoriel lancé tout seul par la toute première expédition
 var _saved := {}                    # l'expédition mise de côté pendant le tutoriel
+## Score (prime à l'efficacité) : chaque ennemi tué rapporte ses points (x3 pour un élite).
+## À la fin d'un niveau réussi, à partir du score des ennemis tués dans le niveau :
+##   + SCORE_LEVEL x numéro du monde (1, 2, 3)
+##   - LIFE_LOST_PCT du score des ennemis par vie perdue (au plus tout ce score)
+##   + PERFECT_PCT si aucune vie perdue, et STREAK_PCT de plus par niveau parfait d'affilée
+##     juste avant celui-ci (série comptée jusqu'à STREAK_MAX). Une vie perdue remet la série à zéro.
+## Les pourcentages suivent la taille des niveaux : la prime compte autant au désert qu'au tombeau.
+## Le score donne l'expérience d'architecte (voir data/ranks.gd) au fil de l'expédition.
+const SCORE_LEVEL := 100
+const LIFE_LOST_PCT := 0.05
+const PERFECT_PCT := 0.25
+const STREAK_PCT := 0.10
+const STREAK_MAX := 10
 ## Glyphes d'éveil : chance qu'un élite en lâche un (doublée au maximum de la stat Chance),
 ## et nombre lâché par un boss.
 const GLYPH_ELITE_CHANCE := 0.05
 const GLYPH_LUCK_MAX := 2.0
 const GLYPH_BOSS := 1
 
-const _SAVED_KEYS := ["glyphs", "awakened", "lives", "score", "kills", "deck", "jokers", "relics", "mission", "mission_ok",
+const _SAVED_KEYS := ["perfect_streak", "score_xp_given", "glyphs", "awakened", "lives", "score", "kills", "deck", "jokers", "relics", "mission", "mission_ok",
 	"difficulty", "biome_index", "boss_killed", "fossils", "sanctuary"]
 
 
@@ -75,6 +93,9 @@ func new_run() -> void:
 	if Profile.starting_relic():
 		relics.append(Relics.draw(rng, "commun", 0.0, relic_available))
 	score = 0
+	perfect_streak = 0
+	score_xp_given = 0
+	last_level_score = {}
 	treasure = 0
 	glyphs = 0
 	awakened.clear()
@@ -85,7 +106,8 @@ func new_run() -> void:
 	levels_cleared = 0
 	victory = false
 	finished = false
-	new_unlocks.clear()
+	new_ranks.clear()
+	run_ranks.clear()
 	_start_biome()
 
 
@@ -272,14 +294,14 @@ func deck_tags() -> Dictionary:
 	return Cards.deck_tags(deck)
 
 
-## Relique débloquée (rang d'archéologue) et utile avec le deck de l'expédition.
+## Relique débloquée (rang d'architecte) et utile avec le deck de l'expédition.
 func relic_available(id: String) -> bool:
 	return Profile.is_relic_unlocked(id) and Relics.fits_deck(id, deck_tags())
 
 
 ## Le joker peut-il être proposé (pas déjà en main, et utile avec le deck) ?
 func joker_available(id: String) -> bool:
-	return not id in jokers and Jokers.fits_deck(id, deck_tags())
+	return not id in jokers and Jokers.is_unlocked(id) and Jokers.fits_deck(id, deck_tags())
 
 
 ## Ajoute une relique tirée au hasard (rareté minimale). Si l'inventaire est plein,
@@ -320,11 +342,29 @@ func gain_joker(rarity: String) -> String:
 	return Jokers.get_joker(pick)["name"]
 
 
-func level_won() -> void:
+## Score de fin de niveau (sans l'ajouter) : lives_lost = vies perdues dans le niveau,
+## kill_score = score des ennemis tués dans le niveau (plafond du malus).
+func level_score(lives_lost: int, kill_score: int) -> Dictionary:
+	var d := {"kills": kill_score, "level": SCORE_LEVEL * (biome_index + 1),
+		"malus": mini(roundi(kill_score * LIFE_LOST_PCT * lives_lost), kill_score),
+		"perfect": 0, "streak": 0, "streak_count": 0}
+	if lives_lost == 0:
+		d["perfect"] = roundi(kill_score * PERFECT_PCT)
+		d["streak_count"] = mini(perfect_streak, STREAK_MAX)
+		d["streak"] = roundi(kill_score * STREAK_PCT * d["streak_count"])
+	d["bonus"] = d["level"] - d["malus"] + d["perfect"] + d["streak"]
+	d["total"] = kill_score + d["bonus"]
+	return d
+
+
+func level_won(lives_lost := 0, kill_score := 0) -> void:
 	levels_cleared += 1
-	score += 100 * (biome_index + 1)
+	last_level_score = level_score(lives_lost, kill_score)
+	score += last_level_score["bonus"]
+	perfect_streak = perfect_streak + 1 if lives_lost == 0 else 0
 	var boss_id: String = biome()["boss"] if current_node()["type"] == "boss" and boss_killed else ""
-	new_unlocks = Profile.level_cleared(boss_id)
+	new_ranks = Profile.level_cleared(boss_id, _score_to_xp())
+	run_ranks.append_array(new_ranks)
 	if current_node()["type"] == "boss" and not Fossils.get_fossil(biome()["id"]).is_empty():
 		fossils.append(biome()["id"])   # la relique fossile du monde, à poser au sanctuaire
 	if current_node()["type"] == "boss" and biome_index == Biomes.count() - 1:
@@ -348,7 +388,15 @@ func _finish() -> void:
 	started = false
 	score_bonus = roundi(score * (Difficulty.score_mult(difficulty) - 1.0))
 	score += score_bonus
+	run_ranks.append_array(Profile.gain_xp(_score_to_xp()))   # ennemis du dernier niveau, bonus de fin
 	points_gained = Profile.run_finished(score, victory)
+
+
+## Le score pas encore compté en expérience d'architecte (il est compté une seule fois).
+func _score_to_xp() -> int:
+	var gain := maxi(0, score - score_xp_given)
+	score_xp_given = maxi(score_xp_given, score)
+	return gain
 
 
 ## Appelé quand la récompense est choisie : on passe à l'atelier de cartes.

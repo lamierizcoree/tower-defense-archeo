@@ -2,13 +2,15 @@ extends Node
 ## Le profil du joueur, gardé d'une expédition à l'autre et sauvegardé sur le disque.
 ## Chargé automatiquement sous le nom « Profile » (voir project.godot).
 ##
-## - Le rang d'archéologue monte de 1 à chaque niveau réussi, toutes expéditions confondues.
-##   Il débloque de nouvelles reliques (voir le champ « unlock » dans data/relics.gd).
+## - Le score gagné en expédition donne de l'expérience d'architecte, toutes expéditions confondues.
+##   Chaque rang d'architecte débloque une chose : tour, place dans le deck, joker, relique
+##   ou carte (voir data/ranks.gd).
 ## - Le score cumulé donne des points d'amélioration (voir data/upgrades.gd).
 
 const SAVE_PATH := "user://profil.json"
 
-var rank := 0                 # niveaux réussis au total
+var xp := 0                   # expérience d'architecte = score gagné (voir data/ranks.gd)
+var rank := 0                 # rang d'architecte, calculé à partir de xp
 var total_score := 0
 var best_score := 0
 var runs := 0
@@ -37,12 +39,14 @@ func load_profile() -> void:
 	var data = JSON.parse_string(file.get_as_text())
 	if typeof(data) != TYPE_DICTIONARY:
 		return
-	rank = int(data.get("rank", 0))
+	bosses = data.get("bosses", {})
+	# Ancien profil : le score cumulé devient l'expérience.
+	xp = int(data.get("xp", data.get("total_score", 0)))
+	rank = Ranks.rank_for_xp(xp)
 	total_score = int(data.get("total_score", 0))
 	best_score = int(data.get("best_score", 0))
 	runs = int(data.get("runs", 0))
 	victories = int(data.get("victories", 0))
-	bosses = data.get("bosses", {})
 	difficulty_unlocked = clampi(int(data.get("difficulty_unlocked", 0)), 0, Difficulty.MAX)
 	difficulty = clampi(int(data.get("difficulty", 0)), 0, difficulty_unlocked)
 	tutorial_done = bool(data.get("tutorial_done", false))
@@ -52,7 +56,8 @@ func load_profile() -> void:
 	for k in saved_deck:
 		if Cards.DATA.has(k):
 			deck[k] = int(saved_deck[k])
-	# Ancien deck (cartes de murs disparues, deck de 20 cartes) : on le ramène à Cards.DECK_SIZE.
+	# Ancien deck (cartes de murs disparues, deck de 20 cartes, cartes pas encore débloquées) :
+	# on le ramène à la taille du deck du rang.
 	if not deck.is_empty():
 		_fit_deck()
 	alloc = {}
@@ -67,7 +72,7 @@ func save_profile() -> void:
 	if file == null:
 		return
 	file.store_string(JSON.stringify({
-		"rank": rank, "total_score": total_score, "best_score": best_score,
+		"xp": xp, "rank": rank, "total_score": total_score, "best_score": best_score,
 		"runs": runs, "victories": victories, "bosses": bosses, "alloc": alloc,
 		"difficulty_unlocked": difficulty_unlocked, "difficulty": difficulty,
 		"deck": deck, "tutorial_done": tutorial_done,
@@ -77,6 +82,7 @@ func save_profile() -> void:
 
 ## Remet le profil à zéro (bouton du camp de base).
 func reset() -> void:
+	xp = 0
 	rank = 0
 	total_score = 0
 	best_score = 0
@@ -90,25 +96,45 @@ func reset() -> void:
 	save_profile()
 
 
-# --- Rang et déblocages ------------------------------------------------------
+# --- Rang d'architecte et déblocages (voir data/ranks.gd) -----------------------
 
 func is_relic_unlocked(id: String) -> bool:
-	return rank >= int(Relics.get_relic(id).get("unlock", 0))
+	return rank >= Ranks.unlock_rank("relic", id)
 
 
-## Appelé à chaque niveau réussi. Renvoie les reliques débloquées par ce nouveau rang.
-func level_cleared(boss_id := "") -> Array[String]:
-	var before := rank
-	rank += 1
+func is_joker_unlocked(id: String) -> bool:
+	return rank >= Ranks.unlock_rank("joker", id)
+
+
+## Nombre de cartes du deck au rang actuel (10 au départ, 15 au plus).
+func deck_size() -> int:
+	return Ranks.deck_size(rank)
+
+
+## Expérience gagnée dans le rang actuel, et nécessaire pour le suivant ([0, 0] au rang maximum).
+func rank_progress() -> Array:
+	if rank >= Ranks.max_rank():
+		return [0, 0]
+	return [xp - Ranks.xp_for_rank(rank), Ranks.xp_cost(rank + 1)]
+
+
+## Appelé à chaque niveau réussi, avec le score gagné depuis le dernier compte (voir Run).
+## Renvoie les rangs atteints (numéros, souvent aucun ou un seul).
+func level_cleared(boss_id := "", score_gain := 0) -> Array:
 	if boss_id != "":
 		bosses[boss_id] = int(bosses.get(boss_id, 0)) + 1
+	return gain_xp(score_gain)
+
+
+## Ajoute de l'expérience d'architecte. Renvoie les rangs atteints.
+func gain_xp(amount: int) -> Array:
+	var before := rank
+	xp += maxi(0, amount)
+	rank = Ranks.rank_for_xp(xp)
+	if deck_size() != Ranks.deck_size(before) and not deck.is_empty():
+		_fit_deck()   # une place de plus : le deck construit au camp est complété
 	save_profile()
-	var unlocked: Array[String] = []
-	for id in Relics.DATA:
-		var need := int(Relics.get_relic(id).get("unlock", 0))
-		if need > before and need <= rank:
-			unlocked.append(id)
-	return unlocked
+	return range(before + 1, rank + 1)
 
 
 ## Une malédiction du sanctuaire vient d'être déclenchée : elle ne sera plus cachée.
@@ -132,13 +158,17 @@ func is_card_unlocked(id: String) -> bool:
 	return Cards.is_unlocked(id, rank)
 
 
-## Ramène le deck à Cards.DECK_SIZE cartes : retire des exemplaires des cartes les plus
-## nombreuses, ou complète avec les cartes du deck de départ.
+## Ramène le deck à la taille du rang : retire les cartes pas encore débloquées et des
+## exemplaires des cartes les plus nombreuses, ou complète avec les cartes du deck de départ.
 func _fit_deck() -> void:
+	var size := deck_size()
+	for id in deck.keys():
+		if not is_card_unlocked(id):
+			deck.erase(id)
 	var total := 0
 	for id in deck:
 		total += deck[id]
-	while total > Cards.DECK_SIZE:
+	while total > size:
 		var most := ""
 		for id in deck:
 			if deck[id] > 0 and (most == "" or deck[id] > deck[most]):
@@ -148,10 +178,17 @@ func _fit_deck() -> void:
 	for id in deck.keys():
 		if deck[id] <= 0:
 			deck.erase(id)
-	var ids := Cards.DEFAULT_DECK.keys()
+	# On complète d'abord avec ce qui manque par rapport au deck de départ (les tours spéciales
+	# débloquées en premier), puis une carte de chaque à tour de rôle.
+	var target := default_deck()
+	var ids: Array = Cards.EXTRA_DECK.filter(func(id): return target.has(id)) + Cards.BASE_DECK.keys()
+	for id in ids:
+		while total < size and int(deck.get(id, 0)) < int(target.get(id, 0)):
+			deck[id] = int(deck.get(id, 0)) + 1
+			total += 1
 	var k := 0
 	var tries := 0
-	while total < Cards.DECK_SIZE and tries < 200:
+	while total < size and tries < 200:
 		var id: String = ids[k % ids.size()]
 		k += 1
 		tries += 1
@@ -163,14 +200,19 @@ func _fit_deck() -> void:
 ## Deck utilisé pour la prochaine expédition : celui construit au camp s'il est valable,
 ## sinon le deck de départ.
 func deck_counts() -> Dictionary:
-	if not deck.is_empty() and Cards.deck_problem(deck) == "":
+	if not deck.is_empty() and Cards.deck_problem(deck, deck_size()) == "":
 		var ok := true
 		for id in deck:
 			if deck[id] > 0 and not is_card_unlocked(id):
 				ok = false
 		if ok:
 			return deck.duplicate()
-	return Cards.DEFAULT_DECK.duplicate()
+	return default_deck()
+
+
+## Deck de départ à la taille du rang, avec les tours spéciales débloquées.
+func default_deck() -> Dictionary:
+	return Cards.default_deck(deck_size(), rank)
 
 
 func set_deck(counts: Dictionary) -> void:
@@ -178,14 +220,9 @@ func set_deck(counts: Dictionary) -> void:
 	save_profile()
 
 
-## La prochaine relique à débloquer : [rang nécessaire, identifiant], ou [] si tout est débloqué.
-func next_unlock() -> Array:
-	var best := []
-	for id in Relics.DATA:
-		var need := int(Relics.get_relic(id).get("unlock", 0))
-		if need > rank and (best.is_empty() or need < best[0]):
-			best = [need, id]
-	return best
+## Le prochain rang à atteindre (0 si tous les rangs sont atteints).
+func next_rank() -> int:
+	return rank + 1 if rank < Ranks.max_rank() else 0
 
 
 ## Appelé à la fin d'une expédition. Renvoie le nombre de points d'amélioration gagnés.

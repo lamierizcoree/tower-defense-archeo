@@ -1,8 +1,9 @@
 extends Node2D
 ## Le carnet de l'expédition : la liste de toutes les reliques et de tous les jokers (pouvoirs).
-## Les reliques pas encore débloquées sont masquées, avec le rang qui les débloque.
+## Les reliques et jokers pas encore débloqués sont masqués, avec le rang qui les débloque.
+## L'onglet Rangs montre la progression d'architecte (voir data/ranks.gd).
 
-const TABS := ["Reliques", "Jokers", "Synergies"]
+const TABS := ["Reliques", "Jokers", "Synergies", "Rangs"]
 const BTN_BACK := Rect2(20, 20, 120, 34)
 const ROW_TOP := 120.0
 const ROW_H := 52.0
@@ -40,7 +41,8 @@ func _ready() -> void:
 
 	var jokers := PagedList.new(SIDE, PAGER, "jokers")
 	jokers.groups = [["Rareté", rarities], ["Clan", Jokers.FAMILIES.keys().map(func(f): return "fam:" + f)],
-		["Élément", TowerTypes.ELEMENTS], ["Tours", towers], ["Spécial", ["_held", "_duo", "_paire", "_pact"]]]
+		["Élément", TowerTypes.ELEMENTS], ["Tours", towers], ["Spécial", ["_held", "_duo", "_paire", "_pact"]],
+		["Carnet", ["_unlocked", "_locked"]]]
 	var joker_ids := []
 	var joker_tags := {}
 	for rar in Jokers.RARITIES:
@@ -66,7 +68,22 @@ func _ready() -> void:
 		syn_tags["duo:" + d] = t
 	syn.set_items(syn_ids, syn_tags)
 
-	lists = [relics, jokers, syn]
+	var ranks := PagedList.new(SIDE, PAGER, "rangs")
+	ranks.groups = [["Déblocage", Ranks.KIND_NAMES.keys().map(func(k): return "kind:" + k)], ["Carnet", ["_unlocked", "_locked"]]]
+	var rank_ids := []
+	var rank_tags := {}
+	for n in range(1, Ranks.max_rank() + 1):
+		rank_ids.append(n)
+		rank_tags[n] = ["kind:" + Ranks.TABLE[n - 1]["kind"], "_unlocked" if n <= Profile.rank else "_locked"]
+	ranks.set_items(rank_ids, rank_tags)
+	# on ouvre la page du prochain rang
+	ranks.page = clampi(floori(Profile.rank / float(PagedList.PER_PAGE)), 0, ranks.page_count() - 1)
+	for k in Ranks.KIND_NAMES:
+		ranks.names["kind:" + k] = Ranks.KIND_NAMES[k]
+		ranks.colors["kind:" + k] = Ranks.KIND_COLORS[k]
+
+	lists = [relics, jokers, syn, ranks]
+	tab = clampi(Run.codex_tab, 0, TABS.size() - 1)
 	for l in lists:
 		for r in Relics.RARITIES:
 			l.names["rar:" + r] = (Relics.RARITY_NAMES if l == relics else Jokers.RARITY_NAMES)[r]
@@ -83,7 +100,8 @@ func _ready() -> void:
 
 
 func _joker_tags(id: String) -> Array:
-	var t := ["rar:" + Jokers.rarity_of(id), "fam:" + Jokers.family_of(id)]
+	var t := ["rar:" + Jokers.rarity_of(id), "fam:" + Jokers.family_of(id),
+		"_unlocked" if Profile.is_joker_unlocked(id) else "_locked"]
 	for tw in Jokers.towers_of(id):
 		t.append(tw)
 		var e := TowerTypes.element_of(tw)
@@ -151,8 +169,10 @@ func _draw() -> void:
 		_draw_relics(font)
 	elif tab == 1:
 		_draw_jokers(font)
-	else:
+	elif tab == 2:
 		_draw_synergies(font)
+	else:
+		_draw_ranks(font)
 
 
 func _row_rect(k: int) -> Rect2:
@@ -189,7 +209,7 @@ func _draw_relics(font: Font) -> void:
 		if Profile.is_relic_unlocked(id):
 			_draw_row(font, k, color, r["name"], label, Relics.describe_short(id), false, Relics.towers_of(id))
 		else:
-			_draw_row(font, k, color, "? ? ?", label, "Se débloque au rang d'archéologue %d (tu es au rang %d)." % [r["unlock"], Profile.rank], true)
+			_draw_row(font, k, color, "? ? ?", label, "Se débloque au rang d'architecte %d (tu es au rang %d)." % [Ranks.unlock_rank("relic", id), Profile.rank], true)
 	var foot := "%d reliques débloquées sur %d  ·  1 relique par tour (2 avec Écrin double), une seule légendaire" % [unlocked, lists[0].items.size()]
 	draw_string(font, Vector2(0, Grid.SCREEN.y - 18), foot, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 13, Color(1, 1, 1, 0.55))
 
@@ -202,6 +222,9 @@ func _draw_jokers(font: Font) -> void:
 		var j := Jokers.get_joker(ids[k])
 		var fam: Dictionary = Jokers.FAMILIES[j["family"]]
 		var label := "%s  ·  %s %s" % [Jokers.RARITY_NAMES[j["rarity"]], fam["symbol"], fam["name"]]
+		if not Profile.is_joker_unlocked(ids[k]):
+			_draw_row(font, k, Jokers.color_of(ids[k]), "? ? ?", label, "Se débloque au rang d'architecte %d (tu es au rang %d)." % [Ranks.unlock_rank("joker", ids[k]), Profile.rank], true)
+			continue
 		_draw_row(font, k, Jokers.color_of(ids[k]), j["name"], label, Jokers.short_desc(ids[k]), false, Jokers.towers_of(ids[k]))
 		var row := _row_rect(k)
 		if row.has_point(mouse):
@@ -233,4 +256,23 @@ func _draw_synergies(font: Font) -> void:
 			var b: String = Jokers.get_joker(duo["jokers"][1])["name"]
 			_draw_row(font, k, Color("ff9f6b"), "Paire " + duo["name"], "Paire", "%s + %s : %s" % [a, b, duo["desc"]], false, duo.get("towers", []))
 	var foot := "Avoir plusieurs jokers d'un même clan, ou les deux jokers d'une paire, débloque un bonus en plus."
+	draw_string(font, Vector2(0, Grid.SCREEN.y - 18), foot, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 13, Color(1, 1, 1, 0.55))
+
+
+## La progression d'architecte : un déblocage par rang, dans l'ordre.
+func _draw_ranks(font: Font) -> void:
+	var ids: Array = lists[3].page_items()
+	for k in ids.size():
+		var n: int = ids[k]
+		var kind: String = Ranks.TABLE[n - 1]["kind"]
+		var done := n <= Profile.rank
+		var label := "Rang %d  ·  %s" % [n, Ranks.KIND_NAMES[kind]]
+		var desc := Ranks.entry_desc(n)
+		if not done:
+			desc = "À %d d'expérience (tu en as %d).  " % [Ranks.xp_for_rank(n), Profile.xp] + desc
+		_draw_row(font, k, Ranks.entry_color(n), ("✓ " if done else "") + Ranks.entry_title(n), label, desc, not done and n != Profile.rank + 1)
+	var prog := Profile.rank_progress()
+	var foot := "Rang %d sur %d  ·  expérience = score gagné (primes si tu ne perds aucune vie)" % [Profile.rank, Ranks.max_rank()]
+	if prog[1] > 0:
+		foot += "  ·  prochain rang : %d / %d" % [prog[0], prog[1]]
 	draw_string(font, Vector2(0, Grid.SCREEN.y - 18), foot, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 13, Color(1, 1, 1, 0.55))

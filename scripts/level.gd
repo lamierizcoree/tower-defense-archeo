@@ -583,7 +583,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if go:
 			summary = {}
 			_consume_relics()
-			Run.level_won()
+			Run.level_won(lives_lost, Run.score - score_start)
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
@@ -2311,7 +2311,7 @@ func _make_summary(treasure_kept: int) -> void:
 		"gold_earned": gold_earned,
 		"gold_left": gold,
 		"treasure": treasure_kept,
-		"score": Run.score - score_start + 100 * (Run.biome_index + 1),  # bonus de niveau ajouté par Run.level_won
+		"score": Run.level_score(lives_lost, Run.score - score_start),  # bonus ajoutés par Run.level_won
 		"mission": Run.mission,
 		"mission_ok": Run.mission_ok,
 		"synergies": Jokers.active_synergies(Run.jokers),
@@ -2338,7 +2338,7 @@ func _draw_summary() -> void:
 		["Fuites", "%d (-%d vies)" % [summary["leaks"], summary["lives_lost"]] if summary["leaks"] > 0 else "aucune"],
 		["Or gagné", str(summary["gold_earned"])],
 		["Trésor gardé", "+%d" % summary["treasure"]],
-		["Score", "+%d" % summary["score"]],
+		["Score", "+%d" % summary["score"]["total"]],
 	]
 	var w := (p.size.x - 40) / stats.size()
 	for i in stats.size():
@@ -2348,6 +2348,18 @@ func _draw_summary() -> void:
 		if i == 1:
 			col = Color("6fd36a") if summary["leaks"] == 0 else Color("ff8a6b")
 		overlay.draw_string(font, Vector2(x, p.position.y + 136), stats[i][1], HORIZONTAL_ALIGNMENT_CENTER, w, 18, col)
+
+	# Détail du score : la prime à l'efficacité (voir Run.level_score)
+	var sc: Dictionary = summary["score"]
+	var parts := ["ennemis +%d" % sc["kills"], "niveau +%d" % sc["level"]]
+	if sc["malus"] > 0:
+		parts.append("vies perdues -%d" % sc["malus"])
+	if sc["perfect"] > 0:
+		parts.append("sans vie perdue +%d" % sc["perfect"])
+	if sc["streak"] > 0:
+		parts.append("série de %d +%d" % [sc["streak_count"] + 1, sc["streak"]])
+	overlay.draw_string(font, p.position + Vector2(0, 157), "Score : " + "  ·  ".join(parts), HORIZONTAL_ALIGNMENT_CENTER, p.size.x, 12,
+		Color("6fd36a") if sc["perfect"] > 0 else Color(1, 1, 1, 0.6))
 
 	# Dégâts par tour
 	overlay.draw_string(font, p.position + Vector2(24, 178), "Dégâts par tour", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("ffd59a"))
