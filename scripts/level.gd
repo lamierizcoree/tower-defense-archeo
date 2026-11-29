@@ -1741,16 +1741,19 @@ func _draw_overlay() -> void:
 		_draw_upgrade_menu(font, towers[upgrade_cell], mouse)
 		return
 
+	# Infobulles : 3 s au plus sur le même objet, pour ne pas cacher le terrain (voir tips.gd)
 	# Détail de la vague à venir (ou en cours)
 	if WAVE_INFO_RECT.has_point(mouse):
 		var index := wave_index if wave_running else wave_index + 1
-		if index >= 0 and index < waves.size():
+		if index >= 0 and index < waves.size() and Tips.allow("vague:%d" % index):
 			_draw_panel(font, Vector2(12, 62), _wave_panel(index))
 		return
 
 	# Carte de la main (ou réserve de murs)
 	var slot := _hand_slot(mouse)
 	if slot >= 0:
+		if not Tips.allow("main:%d:%d" % [slot, hand[slot - 1] if slot > 0 and slot - 1 < hand.size() else -1]):
+			return
 		var r := _hand_rect(slot)
 		var lines := _pile_panel() if slot == 0 else _card_panel(slot - 1)
 		if wide:
@@ -1762,6 +1765,8 @@ func _draw_overlay() -> void:
 	# Relique dans la barre
 	var rslot := _relic_bar_slot(mouse)
 	if rslot >= 0 and rslot < Run.relics.size():
+		if not Tips.allow("relique:%d" % rslot):
+			return
 		var r := _relic_bar_rect(rslot)
 		if wide:
 			_draw_panel(font, Vector2(PANEL_X - 8, r.position.y), _relic_panel(rslot), false, true)
@@ -1773,23 +1778,26 @@ func _draw_overlay() -> void:
 	# Ennemi sous la souris
 	for e in enemies:
 		if is_instance_valid(e) and e.global_position.distance_to(mouse) <= e.data["radius"] + 4:
-			_draw_panel(font, mouse + Vector2(18, 18), _enemy_panel(e))
+			if Tips.allow("ennemi:%d" % e.get_instance_id()):
+				_draw_panel(font, mouse + Vector2(18, 18), _enemy_panel(e))
 			return
 	# Piège
 	if traps.has(cell):
 		var tr: Dictionary = traps[cell]
-		_draw_panel(font, mouse + Vector2(18, 18), [_line(Cards.get_card(tr["id"])["name"], 16, Color.WHITE),
-			_line(Cards.describe(tr["id"], tr["lvl"])), _line("Encore %d vague%s" % [tr["waves"], "s" if tr["waves"] > 1 else ""], 13, Color("ffe066"))])
+		if Tips.allow("piège:%s" % cell):
+			_draw_panel(font, mouse + Vector2(18, 18), [_line(Cards.get_card(tr["id"])["name"], 16, Color.WHITE),
+				_line(Cards.describe(tr["id"], tr["lvl"])), _line("Encore %d vague%s" % [tr["waves"], "s" if tr["waves"] > 1 else ""], 13, Color("ffe066"))])
 		return
 	# Tour posée
 	if Grid.in_bounds(cell) and towers.has(cell):
-		_draw_panel(font, mouse + Vector2(18, 18), _tower_panel(towers[cell].type_id, towers[cell]))
+		if Tips.allow("tour:%s" % cell):
+			_draw_panel(font, mouse + Vector2(18, 18), _tower_panel(towers[cell].type_id, towers[cell]))
 		return
 	# Entrée des ennemis et campement
-	if cell in spawns:
+	if cell in spawns and Tips.allow("entrée:%s" % cell):
 		_draw_panel(font, mouse + Vector2(18, 18), [_line(biome["spawn_name"], 16, Color.WHITE)]
 			+ _lines(biome["spawn_desc"]) + [_line("Les ennemis en sortent et marchent vers le campement.", 13, Color(1, 1, 1, 0.6))])
-	elif cell == goal:
+	elif cell == goal and Tips.allow("campement"):
 		_draw_panel(font, mouse + Vector2(18, 18), [_line(Biomes.CAMP_NAME, 16, Color.WHITE)]
 			+ _lines(Biomes.CAMP_DESC) + [_line("Vies restantes : %d" % Run.lives, 13, Color("ff8a5c"))])
 
