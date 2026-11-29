@@ -30,6 +30,7 @@ const CHAIN_RANGE := 130.0
 const GLOBAL_RANGE := 2000.0
 const PLAGUE_RANGE := 80.0
 const ECHO_DAMAGE := 0.6
+const FAN_ANGLE := 0.28        # écart entre les boules du Soleil de Râ (radians)
 
 
 func setup(id: String, lvl: Node, at: Vector2i) -> void:
@@ -301,14 +302,39 @@ func _attack() -> bool:
 	var fx: Projectiles = level.projectiles
 	match data["attack"]:
 		"single":
-			var targets := _find_targets(int(form_val("multishot", 1)))
+			var shots := int(form_val("multishot", 1))
+			var targets := _find_targets(shots)
 			if targets.is_empty():
 				return false
 			_show_shot(targets[0])
 			var pierce: bool = spec_val("pierce", false) or form_val("pierce", false)
+			# Salve (Arbalète jumelle) : chaque carreau fait une part des dégâts, et pas d'Écho,
+			# pour que l'Arbalète ne touche jamais plus de 2 ennemis.
+			var dmg_x: float = float(form_val("multi_damage", 1.0)) if shots > 1 else 1.0
 			for k in targets.size():
 				fx.fire(self, targets[k], _projectile_kind(), "single",
-						{"first": k == 0, "pierce": pierce, "length": minf(range_px(), 900.0)})
+						{"first": k == 0 and shots == 1, "pierce": pierce, "length": minf(range_px(), 900.0), "dmg_x": dmg_x})
+		"fireball":
+			var target := _find_target()
+			if target == null:
+				return false
+			_show_shot(target)
+			var n := int(form_val("fan", 1))
+			var length: float = GLOBAL_RANGE if form_val("endless", false) else range_px() + Grid.CELL * 0.5
+			for k in n:
+				var spread := (k - (n - 1) / 2.0) * FAN_ANGLE
+				fx.fire(self, target, "boule_feu", "fireball",
+						{"pierce": true, "length": length, "spread": spread, "radius": ball_radius()})
+		"zap":
+			var targets := _find_targets(zap_targets())
+			if targets.is_empty():
+				return false
+			_show_shot(targets[0])
+			# L'éclair est instantané : pas de projectile, les dégâts tombent tout de suite.
+			var from := position + Vector2(0, -16)
+			for e in targets:
+				fx.lightning(from, e.position)
+				_zap(e)
 		"splash":
 			var targets := _find_targets(int(form_val("multishot", 1)), data.get("min_range", 0.0))
 			if targets.is_empty():
@@ -354,7 +380,7 @@ func projectile_hit(s: Dictionary) -> void:
 	match s["mode"]:
 		"single":
 			if alive:
-				_hit_single(target, s.get("first", true))
+				_hit_single(target, s.get("first", true), s.get("dmg_x", 1.0))
 		"echo":
 			if alive:
 				target.take_damage(s["dmg"], self)
@@ -378,7 +404,9 @@ func projectile_hit(s: Dictionary) -> void:
 
 ## Un carreau qui traverse (Perce-rangs, Fusil du Pharaon) touche un ennemi en route.
 func pierce_hit(e: Enemy, s: Dictionary) -> void:
-	if e == s["target"]:
+	if s["mode"] == "fireball":
+		_burn_hit(e)
+	elif e == s["target"]:
 		_hit_single(e, s.get("first", true))
 	else:
 		e.take_damage(_damage(), self)
@@ -397,8 +425,8 @@ func _explode(center: Vector2) -> void:
 
 ## Un tir sur une cible unique (Arbalète, Baliste, Carabine), avec tous ses effets, à l'impact.
 ## first : seul le premier tir d'une salve déclenche l'Écho.
-func _hit_single(target: Enemy, first: bool) -> void:
-	var dmg := _damage()
+func _hit_single(target: Enemy, first: bool, dmg_x := 1.0) -> void:
+	var dmg := _damage() * dmg_x
 	var harpoon: Variant = spec_val("harpoon")
 	if harpoon != null:
 		target.apply_slow(harpoon[0], harpoon[1])
@@ -429,6 +457,51 @@ func _hit_single(target: Enemy, first: bool) -> void:
 	if execute > 0.0 and is_instance_valid(target) and not target.dead and not target.is_boss() \
 			and target.hp <= target.max_hp * execute:
 		target.take_damage(target.hp + 1.0, self)
+
+
+## Boule de feu (Fournaise) : dégâts et brûlure sur chaque ennemi traversé.
+func _burn_hit(e: Enemy) -> void:
+	var burn: Array = data["burn"]
+	var mult: float = mod_x("burn_x") * (Jokers.BRAISES_BURN if Run.has_joker("braises") else 1.0)
+	e.apply_poison(float(burn[0]) * _damage_mult() * effect_mult() * mult, float(burn[1]), self)
+	e.take_damage(_damage(), self)
+
+
+## Largeur de la boule de feu (rayon de contact, en pixels).
+func ball_radius() -> float:
+	return float(data.get("ball_radius", 20.0)) * mod_x("ball_x")
+
+
+## Nombre d'ennemis frappés à la fois par la Bobine.
+func zap_targets() -> int:
+	var n: int = int(form_val("targets", int(data.get("targets", 3)) + int(spec_val("targets_add", 0))))
+	if Run.has_joker("surtension"):
+		n += Jokers.SURTENSION_TARGETS
+	return mini(n, TowerTypes.ZAP_MAX_TARGETS)
+
+
+## Vrai si l'ennemi est ralenti ou gelé (synergie de la Bobine avec le Givre).
+static func is_chilled(e: Enemy) -> bool:
+	return e.slow_time > 0.0 or e.stun_time > 0.0
+
+
+## Multiplicateur de la Bobine contre les ennemis ralentis ou gelés.
+func chilled_mult() -> float:
+	var m: float = float(form_val("slowed_x", spec_val("slowed_x", data.get("slowed_x", 1.0))))
+	if Run.has_joker("conduction"):
+		m *= Jokers.CONDUCTION_DAMAGE
+	return m
+
+
+## Un éclair de la Bobine touche un ennemi.
+func _zap(e: Enemy) -> void:
+	var dmg := _damage()
+	if is_chilled(e):
+		dmg *= chilled_mult()
+		var st: float = form_val("freeze_stun", 0.0)
+		if st > 0.0:
+			e.stun(st)
+	e.take_damage(dmg, self)
 
 
 ## Cœur de l'hiver : gèle net tous les ennemis à portée. Renvoie vrai si au moins un est gelé.

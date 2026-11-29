@@ -147,6 +147,14 @@ Les élites lâchent parfois un **glyphe d'éveil** (5 %, jusqu'à 10 % avec la 
 
 Le premier éveil d'un type de tour coûte en plus un glyphe, et **ce choix est définitif pour le reste de l'expédition** : toutes les tours de ce type qui s'éveillent ensuite prennent la même forme, sans nouveau choix et pour de l'or seulement. C'est une vraie spécialisation de la run. À l'expédition suivante, tout est à rechoisir.
 
+Formes finales des nouvelles tours et de l'Arbalète (toutes dans `TowerTypes.AWAKEN`) :
+
+| Tour | Forme A | Forme B |
+|---|---|---|
+| Arbalète | Arbalète jumelle : 2 carreaux sur 2 ennemis, 70 % des dégâts chacun, cadence x1,4 | Œil d'Horus : dégâts x2, achève sous 20 % de PV (monocible) |
+| Fournaise | Soleil de Râ : 3 boules de feu en éventail | Gueule du volcan : dégâts x2, brûlure x2, la boule traverse toute la carte |
+| Bobine | Couronne d'orage : 6 ennemis à la fois, dégâts x1,2 | Foudre glacée : dégâts x3 contre les ralentis ou gelés, qu'elle étourdit 0,3 s |
+
 ### Les reliques
 
 Les reliques sont des artefacts déterrés qu'on place dans les emplacements des tours. On les trouve dans les récompenses : parfois après un combat, toujours une rare ou légendaire après une élite, et une légendaire après un boss tué (même si aucune n'est encore débloquée : on reçoit alors la plus facile à débloquer). Si le boss s'échappe, il coûte 5 vies et la récompense ne dépasse pas une relique rare. On en garde 8 au maximum. Les reliques sont **jetables** : une relique posée sur une tour sert pour un seul niveau, puis elle est consommée. Elles servent à se sortir d'un mauvais pas, pas à construire un build durable. Celles qu'on n'a pas posées restent dans l'inventaire, et tout ce qui reste est perdu à la fin de l'expédition. Le carnet ne garde que la liste des reliques débloquées par le rang.
@@ -192,10 +200,13 @@ Comme les reliques, les jokers ont 4 raretés. À chaque carte joker, les chance
 | Non commun | Venin glacé | Le poison fait double dégâts aux ennemis ralentis |
 | Non commun | Artilleur | Explosions du Mortier 50 % plus larges |
 | Non commun | Totems ancestraux | Les bonus de plusieurs Totems se cumulent |
-| Rare | Écho | Les tirs d'Arbalète et de Baliste rebondissent sur un 2e ennemi |
+| Non commun | Braises ardentes | Brûlure de la Fournaise x2 |
+| Non commun | Conduction glacée | Éclairs de la Bobine +50 % contre les ralentis ou gelés |
+| Rare | Écho | Les tirs d'Arbalète et de Baliste rebondissent sur un 2e ennemi (pas les salves de l'Arbalète jumelle) |
 | Rare | Fiole instable | Un ennemi empoisonné qui meurt explose |
 | Rare | Sablier ancien | Première vague de chaque niveau : ennemis 30 % plus lents |
 | Rare | Écrin double | Chaque tour peut porter 2 reliques (toujours une seule légendaire) |
+| Rare | Surtension | La Bobine frappe 1 ennemi de plus (6 au maximum) |
 | Légendaire | Esprit de meute | +10 % de cadence par autre tour du même type posée (+50 % au maximum) |
 | Légendaire | Trésor maudit | Or gagné pendant les vagues x2, mais ennemis +25 % de PV |
 | Légendaire | Architecte fou | 10 murs de plus au début de chaque niveau, mais cartes de tour 50 % plus chères |
@@ -219,8 +230,8 @@ Chaque joker appartient à un **clan**. Avoir 2 puis 3 jokers d'un même clan do
 |---|---|---|---|
 | ■ Bâtisseurs | Maçon, Briques creuses, Fondations, Cul-de-sac, Architecte fou | Tours +10 % de portée | +6 % de dégâts par mur ou rocher collé à la tour |
 | $ Marchands | Pillard, Prime de chasse, Butin de fouille, Long détour, Trésor maudit | +15 or au début de chaque niveau | 75 % de l'or restant devient du trésor (au lieu de 50 %) |
-| ⚗ Alchimistes | Venin glacé, Fiole instable, Givre éternel, Artilleur, Sablier ancien | Effets spéciaux +20 % | Ennemi ralenti et empoisonné : +25 % de dégâts subis |
-| ♜ Stratèges | Écho, Totems ancestraux, Esprit de meute, Écrin double, Rempart | Tours +10 % de cadence | Niveau sans aucune fuite : +2 vies |
+| ⚗ Alchimistes | Venin glacé, Fiole instable, Givre éternel, Artilleur, Sablier ancien, Braises ardentes, Conduction glacée | Effets spéciaux +20 % | Ennemi ralenti et empoisonné : +25 % de dégâts subis |
+| ♜ Stratèges | Écho, Totems ancestraux, Esprit de meute, Écrin double, Rempart, Surtension | Tours +10 % de cadence | Niveau sans aucune fuite : +2 vies |
 
 | Duo | Jokers | Effet |
 |---|---|---|
@@ -244,7 +255,7 @@ On ne pose plus les tours avec un budget libre : on joue des **cartes**, pioché
 | Carte | Type | Prix | Effet | Amélioration 1 | Amélioration 2 | Rang |
 |---|---|---|---|---|---|---|
 | Pierres taillées | Construction | 3 | +3 murs | +4 murs | +5 murs | 0 |
-| Arbalète, Baliste, Mortier, Givre, Alambic, Totem, Carabine | Tour | prix de la tour | Pose la tour sur un mur | 30 % moins chère | Arrive au niveau 2 | 0 |
+| Arbalète, Baliste, Mortier, Givre, Alambic, Totem, Carabine, Fournaise, Bobine | Tour | prix de la tour | Pose la tour sur un mur | 30 % moins chère | Arrive au niveau 2 | 0 |
 | Fosse à pieux | Piège | 8 | 30 dégâts à chaque ennemi qui passe, 1 vague | 40 dégâts, 2 vagues | 50 dégâts, 3 vagues | 0 |
 | Huile de lampe | Bonus tours | 10 | Tours +25 % de cadence, 1 vague | 2 vagues | 3 vagues | 0 |
 | Résine collante | Piège | 6 | Ralentit de 50 % pendant 2 s, 1 vague | 2,5 s, 2 vagues | 3 s, 3 vagues | 2 |
@@ -254,7 +265,9 @@ On ne pose plus les tours avec un budget libre : on joue des **cartes**, pioché
 
 Un effet joué entre deux vagues compte à partir de la vague suivante ; joué pendant une vague, cette vague compte. Les ibis volent au-dessus des pièges. Chaque ennemi déclenche un piège une fois par vague.
 
-**Construire son deck** (camp de base, bouton « Deck de cartes ») : 20 cartes exactement, 6 exemplaires au plus par carte, au moins une carte de tour et une carte de murs. Les cartes se débloquent avec le rang d'archéologue (colonne « Rang »). Deck de départ : 6 Pierres taillées, 3 Arbalètes, 1 Carabine, 2 Givres, 2 Balistes, 1 Mortier, 1 Alambic, 1 Totem, 2 Fosses à pieux, 1 Huile de lampe.
+**Construire son deck** (camp de base, bouton « Deck de cartes ») : 20 cartes exactement, 6 exemplaires au plus par carte, au moins une carte de tour et une carte de murs. Les cartes se débloquent avec le rang d'archéologue (colonne « Rang »). Deck de départ : 6 Pierres taillées, 2 Arbalètes, 1 Carabine, 2 Givres, 1 Baliste, 1 Mortier, 1 Alambic, 1 Totem, 1 Fournaise, 1 Bobine, 2 Fosses à pieux, 1 Huile de lampe.
+
+**Étiquettes (tags)** : chaque carte a des étiquettes (son type, sa tour, et ce qu'elle fait : Tir, Monocible, Multicible, Feu, Électrique, Gel, Ralentit, Poison, Explosion, Zone, Piège…). Les jokers et reliques liés à une mécanique demandent des étiquettes, et ne sont proposés (récompenses, marchand, atelier, événements) que si le deck de l'expédition les contient : pas d'Artilleur sans Mortier dans le deck, pas de Venin glacé sans Poison et sans rien qui Ralentit, pas de Cœur du Colosse gelé sans Givre. L'infobulle du joker indique ce qu'il demande. Les étiquettes sont dans `scripts/tower_types.gd` (tours) et `scripts/data/cards.gd` (autres cartes), les demandes dans le champ `needs` des jokers.
 
 **Améliorer ses cartes** : après chaque victoire, l'atelier de cartes permet d'améliorer une carte du deck. Chaque carte s'améliore 2 fois au plus, et l'amélioration dure toute l'expédition. Graver une relique (la détruire) donne une amélioration de plus.
 
@@ -264,13 +277,15 @@ Tous les réglages (taille du deck, main de départ, cartes par vague, murs de b
 
 | Tour | Prix | Rôle |
 |---|---|---|
-| Arbalète | 15 | Tir rapide sur un ennemi |
+| Arbalète | 15 | Tir rapide sur un seul ennemi, dégâts réguliers (12 dégâts, 1 tir/0,6 s). Reste monocible : au mieux 2 carreaux à 70 % avec l'Arbalète jumelle |
 | Baliste | 30 | Gros dégâts, grande portée, lente |
 | Mortier | 35 | Dégâts de zone, ne tire pas de près |
 | Givre | 20 | Ralentit tous les ennemis à portée |
 | Alambic | 25 | Empoisonne, vise d'abord les ennemis sains |
 | Totem | 30 | N'attaque pas : les tours voisines tirent 30 % plus vite |
 | Carabine | 40 | Tireur d'élite : portée 380 (environ 8 cases), 110 dégâts, un tir toutes les 4 s. Vise d'abord les volants et leur fait 1,5 fois plus de dégâts |
+| Fournaise | 30 | Lance une boule de feu en ligne droite vers la cible : elle traverse et brûle tout sur son passage, jusqu'au bout de sa portée (16 dégâts + 4/s pendant 2 s) |
+| Bobine | 25 | Éclair instantané sur 3 ennemis à la fois, 6 dégâts chacun (moins que l'Arbalète), +30 % contre les ennemis ralentis ou gelés |
 
 ### Améliorer les tours
 
@@ -281,19 +296,21 @@ Clique sur une tour posée (ou survole-la et appuie sur **U**) pour ouvrir son m
 
 | Tour | Voie A | Voie B |
 |---|---|---|
-| Arbalète | Rafale : cadence x2 | Tireur d'élite : dégâts x1,6, portée +40 %, vise le plus résistant |
+| Arbalète | Rafale : cadence x1,8 | Tireur d'élite : dégâts x1,6, portée +40 %, vise le plus résistant |
 | Baliste | Harpon : dégâts x1,3, ralentit la cible de 50 % pendant 1,5 s | Perce-rangs : le carreau traverse tous les ennemis sur sa trajectoire |
 | Mortier | Obus incendiaires : l'explosion brûle (6 dégâts/s pendant 3 s) | Grand calibre : dégâts x1,5, explosion 50 % plus large, cadence x0,8 |
 | Givre | Blizzard : portée x1,4 | Gel profond : ralentit de 70 %, dégâts x3 |
 | Alambic | Nuage toxique : empoisonne aussi autour de la cible | Acide : poison x1,5, les empoisonnés subissent +20 % de dégâts |
 | Totem | Tambours de guerre : bonus de cadence x1,7 | Totem de rage : tours à portée +25 % de dégâts |
 | Carabine | Visée stable : cadence x1,6 | Gros gibier : dégâts x1,6, vise le plus résistant (volants d'abord) |
+| Fournaise | Brasier : brûlure x2,5 | Comète : dégâts x1,4, boule 60 % plus large |
+| Bobine | Arc multiple : +1 cible (4) | Supraconducteur : dégâts x2 contre les ralentis ou gelés (au lieu de +30 %) |
 
 Revendre une tour rend la moitié de tout ce qu'elle a coûté (pose et améliorations). Les chiffres sont dans `scripts/tower_types.gd`.
 
 ## Les sprites
 
-Une partie des graphismes est faite de sprites dessinés en vectoriel : les sources sont dans `art/sources/*.svg` et les images utilisées par le jeu dans `art/sprites/*.png` (rendues en taille double pour rester nettes). Les 7 tours (socle, et arme qui pivote pour l'Arbalète, la Baliste, le Mortier et la Carabine), le dessus des murs (désert et glace) et les 11 ennemis (`art/sources/ennemis/`) sont en sprites ; ils servent aussi d'icônes dans la barre de construction, le menu d'amélioration et sur les reliques. Survoler un joker (récompense, marchand, carnet, feu de camp) ouvre une infobulle avec son descriptif et les tours concernées. Le reste est dessiné par code dans `scripts/art.gd` et `scripts/tower_art.gd`.
+Une partie des graphismes est faite de sprites dessinés en vectoriel : les sources sont dans `art/sources/*.svg` et les images utilisées par le jeu dans `art/sprites/*.png` (rendues en taille double pour rester nettes). Les 9 tours (socle, et arme qui pivote pour l'Arbalète, la Baliste, le Mortier, la Carabine et la Fournaise), le dessus des murs (désert et glace) et les 11 ennemis (`art/sources/ennemis/`) sont en sprites ; ils servent aussi d'icônes dans la barre de construction, le menu d'amélioration et sur les reliques. Survoler un joker (récompense, marchand, carnet, feu de camp) ouvre une infobulle avec son descriptif et les tours concernées. Le reste est dessiné par code dans `scripts/art.gd` et `scripts/tower_art.gd`.
 
 Pour modifier un sprite : éditer le SVG (Inkscape, ou n'importe quel éditeur vectoriel), puis l'exporter en PNG à 200 % dans `art/sprites/` avec le même nom, ou lancer `node tools/render_svg.js art/sources art/sprites` (et `node tools/render_svg.js art/sources/ennemis art/sprites/ennemis` pour les ennemis). Les ennemis gardent leurs effets dessinés par code par-dessus le sprite : contour d'élite, givre, poison, barre de vie.
 
@@ -311,7 +328,7 @@ Pour modifier un sprite : éditer le SVG (Inkscape, ou n'importe quel éditeur v
 - `scripts/screen.gd` : adaptation à la taille de l'écran, accessible partout sous le nom `Screen` (voir « Affichage »).
 - `scripts/enemy.gd` : un ennemi qui suit son chemin et le recalcule quand la grille change.
 - `scripts/tower.gd` : le comportement des tours (tir, zone, ralentissement, poison, soutien).
-- `scripts/tower_types.gd` : les chiffres des 7 tours (prix, portée, dégâts, cadence).
+- `scripts/tower_types.gd` : les chiffres des 9 tours (prix, portée, dégâts, cadence).
 
 Les valeurs à modifier pour tester l'équilibrage (coûts, portée, dégâts, vitesse) sont des constantes en haut de chaque script.
 

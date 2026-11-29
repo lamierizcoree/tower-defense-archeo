@@ -62,6 +62,13 @@ const DATA := {
 
 
 ## Tours avec lesquelles une relique se combine (pour afficher leur image), ou [].
+## Vrai si le deck permet de profiter de la relique : une relique liée à des tours ("towers")
+## n'est proposée que si l'une d'elles est dans le deck (voir Cards.needs_met).
+static func fits_deck(id: String, deck_tags: Dictionary) -> bool:
+	var towers: Array = DATA[id].get("towers", [])
+	return towers.is_empty() or Cards.needs_met([towers], deck_tags)
+
+
 static func towers_of(id: String) -> Array:
 	return DATA[id].get("towers", [])
 

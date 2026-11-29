@@ -20,9 +20,9 @@ var stall: Array = []     # {"kind": "relic"/"joker", "id", "price", "sold"}
 
 
 func _ready() -> void:
-	var relic := Relics.draw(Run.rng, "commun", Profile.luck(), Profile.is_relic_unlocked)
+	var relic := Relics.draw(Run.rng, "commun", Profile.luck(), Run.relic_available)
 	stall.append({"kind": "relic", "id": relic, "price": Shop.RELIC_PRICES[Relics.get_relic(relic)["rarity"]], "sold": false})
-	var jokers := Jokers.draw_choices(Run.rng, Run.jokers, 0, Profile.luck())
+	var jokers := Jokers.draw_choices(Run.rng, Run.jokers, 0, Profile.luck(), Run.deck_tags())
 	if not jokers.is_empty():
 		stall.append({"kind": "joker", "id": jokers[0], "price": Shop.JOKER_PRICES[Jokers.rarity_of(jokers[0])], "sold": false})
 

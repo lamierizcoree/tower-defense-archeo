@@ -16,12 +16,12 @@ var message := ""
 func _ready() -> void:
 	var offered := []
 	for i in 3:
-		var id := Relics.draw(Run.rng, "commun", Profile.luck(), Profile.is_relic_unlocked)
+		var id := Relics.draw(Run.rng, "commun", Profile.luck(), Run.relic_available)
 		if id in offered:
-			id = Relics.draw(Run.rng, "non_commun", Profile.luck(), Profile.is_relic_unlocked)
+			id = Relics.draw(Run.rng, "non_commun", Profile.luck(), Run.relic_available)
 		offered.append(id)
 		items.append({"kind": "relic", "id": id, "price": RELIC_PRICES[Relics.get_relic(id)["rarity"]], "sold": false})
-	for id in Jokers.draw_choices(Run.rng, Run.jokers, 0, Profile.luck()).slice(0, 2):
+	for id in Jokers.draw_choices(Run.rng, Run.jokers, 0, Profile.luck(), Run.deck_tags()).slice(0, 2):
 		items.append({"kind": "joker", "id": id, "price": JOKER_PRICES[Jokers.rarity_of(id)], "sold": false})
 	items.append({"kind": "lives", "id": "", "price": LIVES_PRICE, "sold": false})
 

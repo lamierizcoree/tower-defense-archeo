@@ -17,6 +17,7 @@ const KINDS := {
 	"meteore": {"speed": 330.0, "arc": 110.0, "min_time": 0.5, "max_time": 0.9},   # Pluie de météores
 	"eclat": {"speed": 520.0},             # Givre
 	"fiole": {"speed": 360.0, "arc": 38.0, "min_time": 0.3, "max_time": 0.6},      # Alambic
+	"boule_feu": {"speed": 430.0},         # Fournaise (traverse toujours)
 }
 
 const HIT_RADIUS := 18.0       # distance de contact d'un carreau qui traverse (Perce-rangs, Fusil du Pharaon)
@@ -61,7 +62,7 @@ func fire(tower: Node2D, target: Enemy, kind: String, mode: String, extra := {})
 		shot["dur"] = clampf(d / float(k["speed"]), float(k["min_time"]), float(k["max_time"]))
 	if shot.get("pierce", false):
 		# Le carreau part tout droit et traverse tout jusqu'au bout de la portée
-		var dir: Vector2 = (target.position - from).normalized()
+		var dir: Vector2 = (target.position - from).normalized().rotated(float(shot.get("spread", 0.0)))
 		shot["dir"] = dir
 		shot["dest"] = from + dir * float(shot.get("length", 400.0))
 		shot["hits"] = {}
@@ -76,6 +77,8 @@ func _muzzle(tower: Node2D, at: Vector2, kind: String) -> Vector2:
 	match kind:
 		"obus", "meteore":
 			return tower.position + Vector2(0, -8) + dir * 10.0
+		"boule_feu":
+			return tower.position + Vector2(0, -10) + dir * 20.0
 		"fiole":
 			return tower.position + Vector2(0, -14)
 		"eclat":
@@ -126,6 +129,12 @@ func _advance(s: Dictionary, delta: float) -> bool:
 		var arrived: bool = (s["pos"] as Vector2).distance_to(dest) <= step
 		s["pos"] = dest if arrived else (s["pos"] as Vector2) + (s["dir"] as Vector2) * step
 		_pierce_hits(s)
+		if s["kind"] == "boule_feu" and randf() < 0.8 * detail:
+			# traînée de flammes et de braises
+			_add(s["pos"] + Vector2(randf_range(-5, 5), randf_range(-5, 5)), -(s["dir"] as Vector2) * randf_range(20, 60) + Vector2(0, -20),
+					randf_range(0.25, 0.45), PUFF, randf_range(4.0, 7.0), Color(1.0, randf_range(0.35, 0.65), 0.1, 0.65))
+		if arrived and s["kind"] == "boule_feu":
+			_hit_fx("boule_feu", s["pos"], (s["dir"] as Vector2).angle(), true, s)
 		return arrived
 	# Tir direct, guidé vers la cible tant qu'elle vit
 	if alive:
@@ -146,7 +155,7 @@ func _pierce_hits(s: Dictionary) -> void:
 	for e in level.enemies.duplicate():
 		if not is_instance_valid(e) or e.dead or hits.has(e.get_instance_id()):
 			continue
-		if Geometry2D.get_closest_point_to_segment(e.position, s["prev"], s["pos"]).distance_to(e.position) <= HIT_RADIUS:
+		if Geometry2D.get_closest_point_to_segment(e.position, s["prev"], s["pos"]).distance_to(e.position) <= float(s.get("radius", HIT_RADIUS)):
 			hits[e.get_instance_id()] = true
 			var tower = s["tower"]
 			if tower != null and is_instance_valid(tower):
@@ -201,6 +210,15 @@ func _hit_fx(kind: String, at: Vector2, angle: float, missed: bool, s := {}) -> 
 			_smoke(at, r * 0.4, 5, Color(0.42, 0.38, 0.34, 0.55))
 			if fire:
 				_burst(at, -PI / 2, 8, 20.0, 70.0, 0.9, DOT, 2.5, Color("ff7a2a"), 2.0)  # braises
+		"boule_feu":
+			if missed:
+				# la boule s'éteint au bout de sa course
+				_flash(at, 14.0, Color(1.0, 0.7, 0.3))
+				_burst(at, -PI / 2, 8, 20.0, 80.0, 0.6, DOT, 2.5, Color("ff7a2a"), 2.4)
+				_smoke(at, 8.0, 3, Color(0.35, 0.3, 0.28, 0.5))
+			else:
+				_flash(at, 10.0, Color(1.0, 0.8, 0.4))
+				_burst(at, angle, 6, 50.0, 150.0, 0.3, STREAK, 5.0, Color("ffb347"), 1.4)
 		"eclat":
 			_flash(at, 6.0, Color(0.9, 0.98, 1.0))
 			_burst(at, angle + PI, 5, 40.0, 120.0, 0.3, SHARD, 2.5, Color("d8f4ff"), 1.6)
@@ -377,6 +395,15 @@ func _draw_shot(s: Dictionary) -> void:
 			var f := 5.0 if big else 3.8
 			draw_colored_polygon(PackedVector2Array([tail + dir * f, tail + side * f * 0.8, tail]), Color("e8e2cf"))   # empennage
 			draw_colored_polygon(PackedVector2Array([tail + dir * f, tail - side * f * 0.8, tail]), Color("d8cfb6"))
+		"boule_feu":
+			var r: float = clampf(float(s.get("radius", 20.0)) * 0.5, 7.0, 18.0)
+			var flick := 1.0 + 0.12 * sin(s["t"] * 40.0 + p.x)
+			s["t"] = float(s["t"]) + get_process_delta_time()
+			draw_line(p - dir * r * 2.6, p, Color(1.0, 0.45, 0.1, 0.35), r * 1.4)       # flammes en traîne
+			draw_circle(p, r * 1.35 * flick, Color(1.0, 0.45, 0.1, 0.35))                # halo
+			draw_circle(p, r * flick, Color("ff7a1f"))
+			draw_circle(p + dir * r * 0.15, r * 0.62, Color("ffc24a"))
+			draw_circle(p + dir * r * 0.25, r * 0.3, Color("fff4c2"))
 		"balle":
 			draw_line(p - dir * 26.0, p, Color(1.0, 0.85, 0.45, 0.35), 2.0)   # traçante
 			draw_line(p - dir * 9.0, p, Color(1.0, 0.95, 0.75, 0.9), 2.0)

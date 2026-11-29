@@ -68,7 +68,7 @@ func new_run() -> void:
 	relics.clear()
 	deck = Cards.build(Profile.deck_counts())
 	if Profile.starting_relic():
-		relics.append(Relics.draw(rng, "commun", 0.0, Profile.is_relic_unlocked))
+		relics.append(Relics.draw(rng, "commun", 0.0, relic_available))
 	score = 0
 	treasure = 0
 	glyphs = 0
@@ -256,10 +256,26 @@ func stop_done() -> void:
 	get_tree().change_scene_to_file("res://scenes/map.tscn")
 
 
+## Étiquettes du deck de l'expédition (voir Cards.deck_tags) : les jokers et reliques proposés
+## doivent correspondre à ce que le joueur a dans son deck.
+func deck_tags() -> Dictionary:
+	return Cards.deck_tags(deck)
+
+
+## Relique débloquée (rang d'archéologue) et utile avec le deck de l'expédition.
+func relic_available(id: String) -> bool:
+	return Profile.is_relic_unlocked(id) and Relics.fits_deck(id, deck_tags())
+
+
+## Le joker peut-il être proposé (pas déjà en main, et utile avec le deck) ?
+func joker_available(id: String) -> bool:
+	return not id in jokers and Jokers.fits_deck(id, deck_tags())
+
+
 ## Ajoute une relique tirée au hasard (rareté minimale). Si l'inventaire est plein,
 ## elle est revendue : renvoie le nom de la relique, ou un texte qui explique la vente.
 func gain_relic(min_rarity: String) -> String:
-	var id := Relics.draw(rng, min_rarity, Profile.luck(), Profile.is_relic_unlocked)
+	var id := Relics.draw(rng, min_rarity, Profile.luck(), relic_available)
 	var r := Relics.get_relic(id)
 	if relics.size() >= Relics.MAX_HELD:
 		treasure += 30
@@ -279,7 +295,7 @@ func gain_joker(rarity: String) -> String:
 	var pool := []
 	var others := []
 	for id in Jokers.DATA:
-		if id in jokers:
+		if not joker_available(id):
 			continue
 		if Jokers.rarity_of(id) == rarity:
 			pool.append(id)

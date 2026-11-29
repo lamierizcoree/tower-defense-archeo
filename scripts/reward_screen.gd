@@ -24,7 +24,7 @@ func _ready() -> void:
 		"fouille": "rare" if Run.mission_ok else "", "siege": "rare"}[node_type]
 	var max_rarity := "rare" if node_type == "boss" and not Run.boss_killed else "legendaire"
 	var rare_jokers: int = {"combat": 0, "elite": 1, "boss": 2, "fouille": 0, "siege": 0}[node_type]
-	var jokers := Jokers.draw_choices(Run.rng, Run.jokers, rare_jokers, Profile.luck())
+	var jokers := Jokers.draw_choices(Run.rng, Run.jokers, rare_jokers, Profile.luck(), Run.deck_tags())
 	if Run.jokers_sealed():
 		jokers.clear()   # jokers scellés : il n'y a plus que des reliques à choisir
 	var relics_offered := []
@@ -32,22 +32,22 @@ func _ready() -> void:
 		var relic := ""
 		if relic_room:
 			if i == 0 and forced_relic == "legendaire":
-				relic = Relics.draw_legendary(Run.rng, Profile.is_relic_unlocked)
+				relic = Relics.draw_legendary(Run.rng, Run.relic_available)
 			elif i == 0 and forced_relic != "":
-				relic = Relics.draw(Run.rng, forced_relic, Profile.luck(), Profile.is_relic_unlocked, max_rarity)
+				relic = Relics.draw(Run.rng, forced_relic, Profile.luck(), Run.relic_available, max_rarity)
 			elif forced_relic == "" and Run.rng.randf() < RELIC_CHANCE:
-				relic = Relics.draw(Run.rng, "commun", Profile.luck(), Profile.is_relic_unlocked)
+				relic = Relics.draw(Run.rng, "commun", Profile.luck(), Run.relic_available)
 		if relic != "" and not relic in relics_offered:
 			relics_offered.append(relic)
 			choices.append({"kind": "relic", "id": relic})
 		elif not jokers.is_empty():
 			choices.append({"kind": "joker", "id": jokers.pop_front()})
 		elif relic_room:
-			relic = Relics.draw(Run.rng, "commun", Profile.luck(), Profile.is_relic_unlocked, max_rarity)
+			relic = Relics.draw(Run.rng, "commun", Profile.luck(), Run.relic_available, max_rarity)
 			for t in 10:   # pas deux fois la même relique
 				if not relic in relics_offered:
 					break
-				relic = Relics.draw(Run.rng, "commun", Profile.luck(), Profile.is_relic_unlocked, max_rarity)
+				relic = Relics.draw(Run.rng, "commun", Profile.luck(), Run.relic_available, max_rarity)
 			relics_offered.append(relic)
 			choices.append({"kind": "relic", "id": relic})
 
