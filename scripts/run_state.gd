@@ -37,6 +37,7 @@ var glyphs := 0                     # glyphes d'éveil : lâchés par les élite
 ## tours de ce type qui s'éveillent ensuite prennent la même forme (une vraie spécialisation).
 var awakened := {}
 var tutorial := false               # le tutoriel est en cours (voir data/tutorial.gd)
+var tutorial_first_run := false     # tutoriel lancé tout seul par la toute première expédition
 var _saved := {}                    # l'expédition mise de côté pendant le tutoriel
 ## Glyphes d'éveil : chance qu'un élite en lâche un (doublée au maximum de la stat Chance),
 ## et nombre lâché par un boss.
@@ -86,7 +87,10 @@ func _start_biome() -> void:
 
 
 ## Lance le tutoriel. L'expédition en cours est mise de côté et revient à la fin.
-func start_tutorial() -> void:
+## first_run : lancé tout seul au premier départ en expédition ; à la fin (ou si on le passe),
+## l'expédition commence directement.
+func start_tutorial(first_run := false) -> void:
+	tutorial_first_run = first_run
 	_saved = {}
 	for k in _SAVED_KEYS:
 		var v = get(k)
@@ -102,6 +106,7 @@ func start_tutorial() -> void:
 	difficulty = 0
 	biome_index = 0
 	deck = Tutorial.deck()
+	relics.append(Tutorial.RELIC)
 	get_tree().change_scene_to_file("res://scenes/level.tscn")
 
 
@@ -115,7 +120,18 @@ func end_tutorial(scene: String) -> void:
 	_saved = {}
 	tutorial = false
 	Profile.mark_tutorial_done()
+	if tutorial_first_run:
+		tutorial_first_run = false
+		if scene == "res://scenes/hub.tscn":
+			# première expédition : on part directement sur la carte
+			new_run()
+			scene = "res://scenes/map.tscn"
 	get_tree().change_scene_to_file(scene)
+
+
+## Tout premier lancement : le tutoriel n'a jamais été vu et aucune expédition n'a été jouée.
+func first_launch() -> bool:
+	return not Profile.tutorial_done and Profile.runs == 0 and not started
 
 
 ## Chance qu'un élite lâche un glyphe : de 5 % (Chance à 0) à 10 % (Chance au maximum).
