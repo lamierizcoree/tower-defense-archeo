@@ -6,20 +6,35 @@ extends Node2D
 
 const Shop := preload("res://scripts/shop_screen.gd")
 
-const CARD := Vector2(176, 76)
+const CARD := Vector2(142, 80)
 const GAP := 8.0
 const COLS := 5
 const TOP := 108.0
-const UPGRADE_BTN := Rect2(690, 448, 240, 40)
+const LIST_X := 206.0
+const UPGRADE_BTN := Rect2(708, 404, 240, 40)
+## Filtres de la colonne de gauche (voir PagedList) : 10 cartes du deck par page.
+const FILTERS := [
+	["Amélioration", ["_up", "_max"]],
+	["Type", ["tower", "trap", "boost", "curse"]],
+	["Élément", ["feu", "gel", "poison", "electrique"]],
+	["Effet", ["monocible", "multicible", "zone", "explosion", "ligne", "ralentit", "anti_air", "soutien"]],
+]
 const CONTINUE := Rect2(380, 684, 200, 42)
 
 var upgrades_left := 1
 var chosen := -1          # index de la carte choisie dans Run.deck
 var message := ""
 var stall: Array = []     # {"kind": "relic"/"joker", "id", "price", "sold"}
+var list := PagedList.new(Rect2(12, TOP, 184, 408), Rect2(LIST_X, TOP + 2 * (CARD.y + GAP) + 2, 742, 32), "cartes")
 
 
 func _ready() -> void:
+	list.groups = FILTERS
+	list.names = {"_up": "Améliorable", "_max": "Niveau max", "boost": "Bonus", "curse": "Malus"}
+	for k in Cards.KINDS:
+		list.names[k] = list.names.get(k, Cards.KINDS[k]["name"])
+		list.colors[k] = Cards.KINDS[k]["color"]
+	_refresh_list()
 	var relic := Relics.draw(Run.rng, "commun", Profile.luck(), Run.relic_available)
 	stall.append({"kind": "relic", "id": relic, "price": Shop.RELIC_PRICES[Relics.get_relic(relic)["rarity"]], "sold": false})
 	var jokers := Jokers.draw_choices(Run.rng, Run.jokers, 0, Profile.luck(), Run.deck_tags())
@@ -27,13 +42,25 @@ func _ready() -> void:
 		stall.append({"kind": "joker", "id": jokers[0], "price": Shop.JOKER_PRICES[Jokers.rarity_of(jokers[0])], "sold": false})
 
 
+## Les cartes du deck (par index dans Run.deck) et leurs étiquettes.
+func _refresh_list() -> void:
+	var idx := []
+	var tags := {}
+	for i in _cards():
+		idx.append(i)
+		var t := Cards.tags_of(Run.deck[i]["id"])
+		t.append("_max" if Run.deck[i]["lvl"] >= Cards.MAX_LEVEL else "_up")
+		tags[i] = t
+	list.set_items(idx, tags)
+
+
 func _process(_delta: float) -> void:
 	queue_redraw()
 
 
-func _card_rect(i: int) -> Rect2:
-	var x0 := (Grid.SCREEN.x - (COLS * CARD.x + (COLS - 1) * GAP)) / 2.0
-	return Rect2(Vector2(x0 + (i % COLS) * (CARD.x + GAP), TOP + (i / COLS) * (CARD.y + GAP)), CARD)
+## Case de la k-ième carte de la page.
+func _card_rect(k: int) -> Rect2:
+	return Rect2(Vector2(LIST_X + (k % COLS) * (CARD.x + GAP), TOP + (k / COLS) * (CARD.y + GAP)), CARD)
 
 
 func _relic_rect(i: int) -> Rect2:
@@ -68,20 +95,22 @@ func _can_upgrade(i: int) -> bool:
 ## Cartes présentées à l'atelier (index dans Run.deck) : celles du deck construit au camp.
 ## Les torches du tombeau sont ajoutées d'office et ne s'améliorent pas ici.
 func _cards() -> Array:
-	var list := []
+	var cards := []
 	for i in Run.deck.size():
 		if Cards.kind_of(Run.deck[i]["id"]) != "light":
-			list.append(i)
-	return list
+			cards.append(i)
+	return cards
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode in [KEY_ENTER, KEY_KP_ENTER]:
 		Run.cards_done()
 		return
+	var p := get_global_mouse_position()
+	if list.handle(event, p):
+		return
 	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		return
-	var p := get_global_mouse_position()
 	if CONTINUE.has_point(p):
 		Run.cards_done()
 		return
@@ -90,11 +119,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		upgrades_left -= 1
 		var c := Cards.get_card(Run.deck[chosen]["id"])
 		message = "%s améliorée (%s)." % [c["name"], "★".repeat(Run.deck[chosen]["lvl"])]
+		_refresh_list()
 		return
-	var list := _cards()
-	for k in list.size():
+	var page := list.page_items()
+	for k in page.size():
 		if _card_rect(k).has_point(p):
-			chosen = list[k]
+			chosen = page[k]
 			return
 	for i in Run.relics.size():
 		if _relic_rect(i).has_point(p) and not Run.has_joker("plans"):
@@ -131,29 +161,30 @@ func _draw() -> void:
 	if Run.has_joker("plans"):
 		sub = "Plans du maître : tout ton deck est au niveau maximum, l'atelier n'améliore plus rien"
 	draw_string(font, Vector2(0, 76), sub, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 15, Color.WHITE if upgrades_left > 0 else Color(1, 1, 1, 0.55))
-	var list := _cards()
-	draw_string(font, Vector2(0, 98), "Ton deck (%d cartes)  ·  Trésor %d" % [list.size(), Run.treasure], HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 13, Color(1, 1, 1, 0.55))
+	draw_string(font, Vector2(0, 98), "Ton deck (%d cartes)  ·  Trésor %d" % [list.items.size(), Run.treasure], HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 13, Color(1, 1, 1, 0.55))
 
-	for k in list.size():
+	list.draw(self, mouse)
+	var page := list.page_items()
+	var shown := chosen
+	for k in page.size():
+		var i: int = page[k]
 		var r := _card_rect(k)
-		var card: Dictionary = Run.deck[list[k]]
-		UI.deck_card(self, r, card["id"], card["lvl"], r.has_point(mouse), list[k] == chosen, card["lvl"] >= Cards.MAX_LEVEL)
+		var card: Dictionary = Run.deck[i]
+		UI.deck_card(self, r, card["id"], card["lvl"], r.has_point(mouse), i == chosen, card["lvl"] >= Cards.MAX_LEVEL)
+		if r.has_point(mouse):
+			shown = i
 
 	# Détail de la carte choisie
-	var shown := chosen
-	for k in list.size():
-		if _card_rect(k).has_point(mouse):
-			shown = list[k]
 	if shown >= 0:
 		var card: Dictionary = Run.deck[shown]
 		var c := Cards.get_card(card["id"])
-		var x := 30.0
-		draw_string(font, Vector2(x, 452), "%s  %s" % [c["name"], "★".repeat(card["lvl"])], HORIZONTAL_ALIGNMENT_LEFT, 640, 16, Color.WHITE)
-		draw_string(font, Vector2(x, 472), "Maintenant : " + Cards.describe(card["id"], card["lvl"]), HORIZONTAL_ALIGNMENT_LEFT, 650, 12, Color(1, 1, 1, 0.75))
+		var x := LIST_X
+		draw_string(font, Vector2(x, 352), "%s  %s" % [c["name"], "★".repeat(card["lvl"])], HORIZONTAL_ALIGNMENT_LEFT, 640, 16, Color.WHITE)
+		draw_multiline_string(font, Vector2(x, 374), "Maintenant : " + Cards.describe(card["id"], card["lvl"]), HORIZONTAL_ALIGNMENT_LEFT, 742, 12, 2, Color(1, 1, 1, 0.75))
 		var next := Cards.upgrade_text(card["id"], card["lvl"])
-		draw_string(font, Vector2(x, 492), "Amélioration : " + next if next != "" else "Niveau maximum", HORIZONTAL_ALIGNMENT_LEFT, 650, 13, Color("ffd54a") if next != "" else Color(1, 1, 1, 0.45))
+		draw_string(font, Vector2(x, 426), "Amélioration : " + next if next != "" else "Niveau maximum", HORIZONTAL_ALIGNMENT_LEFT, 490, 13, Color("ffd54a") if next != "" else Color(1, 1, 1, 0.45))
 	else:
-		draw_string(font, Vector2(30, 470), "Clique sur une carte pour la choisir.", HORIZONTAL_ALIGNMENT_LEFT, 640, 14, Color(1, 1, 1, 0.6))
+		draw_string(font, Vector2(LIST_X, 380), "Clique sur une carte pour la choisir.", HORIZONTAL_ALIGNMENT_LEFT, 640, 14, Color(1, 1, 1, 0.6))
 	UI.button(self, UPGRADE_BTN, "Améliorer cette carte", UPGRADE_BTN.has_point(mouse), _can_upgrade(chosen), 15)
 	if message != "":
 		draw_string(font, Vector2(0, 516), message, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 14, Color("ffe066"))
