@@ -183,12 +183,14 @@ func _draw() -> void:
 			elif j["rarity"] == "rare":
 				bg = Color("3a2f45")
 			kind_label = "JOKER · " + Jokers.RARITY_NAMES[j["rarity"]].to_upper()
+			if not Jokers.elements_of(card["id"]).is_empty():
+				kind_label = "JOKER DUO · " + Jokers.elements_text(card["id"]).to_upper()
 			desc = j["desc"]
 			if Jokers.is_pact(card["id"]):
 				desc = Jokers.short_desc(card["id"]) + "\n\nPACTE : définitif jusqu'à la fin de l'expédition."
 			var partner := Jokers.partner_of(card["id"])
 			if partner != "":
-				desc += "\nDuo avec %s." % Jokers.get_joker(partner)["name"]
+				desc += "\nPaire avec %s." % Jokers.get_joker(partner)["name"]
 		draw_rect(r, bg)
 		draw_rect(r, border, false, 4.0 if (hot or chosen) else 2.0)
 		if card["kind"] == "relic":

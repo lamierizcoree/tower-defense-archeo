@@ -419,7 +419,7 @@ func _explode(center: Vector2) -> void:
 	for e in level.enemies.duplicate():
 		if is_instance_valid(e) and not e.dead and (air or not e.flies()) and e.position.distance_to(center) <= _splash_radius():
 			if fire != null:
-				e.apply_poison(fire[0] * _damage_mult() * tier_power(), fire[1], self)
+				e.apply_burn(fire[0] * _damage_mult() * tier_power(), fire[1], self)
 			e.take_damage(_damage(), self)
 
 
@@ -463,8 +463,13 @@ func _hit_single(target: Enemy, first: bool, dmg_x := 1.0) -> void:
 func _burn_hit(e: Enemy) -> void:
 	var burn: Array = data["burn"]
 	var mult: float = mod_x("burn_x") * (Jokers.BRAISES_BURN if Run.has_joker("braises") else 1.0)
-	e.apply_poison(float(burn[0]) * _damage_mult() * effect_mult() * mult, float(burn[1]), self)
-	e.take_damage(_damage(), self)
+	var dmg := _damage()
+	if Run.has_joker("sublimation") and is_chilled(e):
+		# Sublimation (Feu + Glace) : le givre éclate sous la chaleur
+		mult *= Jokers.SUBLIMATION_DAMAGE
+		dmg *= Jokers.SUBLIMATION_DAMAGE
+	e.apply_burn(float(burn[0]) * _damage_mult() * effect_mult() * mult, float(burn[1]), self)
+	e.take_damage(dmg, self)
 
 
 ## Largeur de la boule de feu (rayon de contact, en pixels).
@@ -480,7 +485,7 @@ func zap_targets() -> int:
 	return mini(n, TowerTypes.ZAP_MAX_TARGETS)
 
 
-## Vrai si l'ennemi est ralenti ou gelé (synergie de la Bobine avec le Givre).
+## Vrai si l'ennemi est ralenti ou gelé (Bobine, jokers duo Conduction et Sublimation).
 static func is_chilled(e: Enemy) -> bool:
 	return e.slow_time > 0.0 or e.stun_time > 0.0
 
@@ -501,6 +506,13 @@ func _zap(e: Enemy) -> void:
 		var st: float = form_val("freeze_stun", 0.0)
 		if st > 0.0:
 			e.stun(st)
+	if Run.has_joker("electrolyse") and e.is_poisoned():
+		# Électrolyse (Poison + Électrique)
+		dmg *= Jokers.ELECTROLYSE_DAMAGE
+		e.poison_time = maxf(e.poison_time, minf(e.poison_time + Jokers.ELECTROLYSE_EXTEND, Jokers.ELECTROLYSE_MAX))
+	if Run.has_joker("plasma"):
+		# Plasma (Feu + Électrique) : l'éclair met le feu
+		e.apply_burn(Jokers.PLASMA_BURN[0] * _damage_mult() * effect_mult(), Jokers.PLASMA_BURN[1], self)
 	e.take_damage(dmg, self)
 
 

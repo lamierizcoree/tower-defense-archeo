@@ -141,7 +141,7 @@ static func needs_text(needs: Array) -> String:
 
 const TAG_NAMES := {
 	"tir": "Tir", "monocible": "Monocible", "multicible": "Multicible", "explosion": "Explosion",
-	"zone": "Zone", "gel": "Gel", "ralentit": "Ralentit", "poison": "Poison", "soutien": "Soutien",
+	"zone": "Zone", "gel": "Glace", "ralentit": "Ralentit", "poison": "Poison", "soutien": "Soutien",
 	"anti_air": "Anti-volants", "feu": "Feu", "ligne": "Ligne droite", "electrique": "Électrique",
 	"murs": "Murs", "piege": "Piège", "bonus": "Bonus", "malus": "Malus", "lumiere": "Lumière",
 }

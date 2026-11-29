@@ -30,7 +30,15 @@ const SEALED_TREASURE := 30        # joker gagné alors que les jokers sont scel
 ## Jokers des nouvelles tours.
 const BRAISES_BURN := 2.0          # Braises ardentes : brûlure de la Fournaise x2
 const SURTENSION_TARGETS := 1      # Surtension : la Bobine frappe 1 ennemi de plus (6 au plus)
-const CONDUCTION_DAMAGE := 1.5     # Conduction glacée : éclairs +50 % contre les ralentis ou gelés
+## Jokers duo d'éléments (voir ELEMENT_DUOS).
+const CONDUCTION_DAMAGE := 1.5     # Conduction (Glace + Électrique) : éclairs +50 % contre les ralentis ou gelés
+const VENIN_POISON := 2.0          # Sang corrompu (Glace + Poison) : poison x2 sur les ralentis
+const SUBLIMATION_DAMAGE := 1.6    # Sublimation (Feu + Glace) : boules de feu +60 % (dégâts et brûlure) contre les ralentis ou gelés
+const MIASME_DOT := 1.5            # Miasme ardent (Feu + Poison) : brûlure et poison +50 % sur un ennemi qui a les deux
+const PLASMA_BURN := [4.0, 2.0]    # Plasma (Feu + Électrique) : les éclairs brûlent (dégâts/s, durée)
+const ELECTROLYSE_DAMAGE := 1.5    # Électrolyse (Poison + Électrique) : éclairs +50 % contre les empoisonnés...
+const ELECTROLYSE_EXTEND := 1.0    # ... et chaque éclair prolonge leur poison de 1 s...
+const ELECTROLYSE_MAX := 6.0       # ... sans dépasser 6 s
 ## Jokers qui scellent la main : plus aucun joker ne peut être ajouté, retiré ou échangé.
 const SEALING := ["pacte", "ermite"]
 
@@ -59,18 +67,32 @@ const DATA := {
 		"desc": "Au début de chaque vague, +1 or toutes les 3 cases du chemin."},
 	"givre_eternel": {"name": "Givre éternel", "rarity": "non_commun", "family": "alchimistes", "towers": ["givre"], "needs": ["givre"],
 		"desc": "Les ralentissements durent deux fois plus longtemps et sont plus forts."},
-	"venin": {"name": "Venin glacé", "rarity": "non_commun", "family": "alchimistes", "towers": ["alambic", "givre"],
-		"needs": ["poison", "ralentit"],
-		"desc": "Le poison fait double dégâts aux ennemis ralentis."},
 	"artilleur": {"name": "Artilleur", "rarity": "non_commun", "family": "alchimistes", "towers": ["mortier"], "needs": ["mortier"],
 		"desc": "Les explosions du Mortier sont 50 % plus larges."},
 	"ancetres": {"name": "Totems ancestraux", "rarity": "non_commun", "family": "strateges", "towers": ["totem"], "needs": ["totem"],
 		"desc": "Les bonus de plusieurs Totems se cumulent."},
 	"braises": {"name": "Braises ardentes", "rarity": "non_commun", "family": "alchimistes", "towers": ["fournaise"], "needs": ["feu"],
 		"desc": "La brûlure des boules de feu de la Fournaise est deux fois plus forte."},
-	"conduction": {"name": "Conduction glacée", "rarity": "non_commun", "family": "alchimistes", "towers": ["bobine", "givre"],
-		"needs": ["electrique", "ralentit"],
+	# --- Jokers duo d'éléments : un par paire d'éléments (voir ELEMENT_DUOS) ---
+	# Proposés seulement si le deck contient les deux éléments.
+	"sublimation": {"name": "Sublimation", "rarity": "non_commun", "family": "alchimistes", "elements": ["feu", "gel"],
+		"towers": ["fournaise", "givre"], "needs": ["feu", "gel"],
+		"desc": "Les boules de feu de la Fournaise font +60 % de dégâts et de brûlure aux ennemis ralentis ou gelés."},
+	"conduction": {"name": "Conduction", "rarity": "non_commun", "family": "alchimistes", "elements": ["gel", "electrique"],
+		"towers": ["bobine", "givre"], "needs": ["gel", "electrique"],
 		"desc": "Les éclairs de la Bobine font +50 % de dégâts aux ennemis ralentis ou gelés."},
+	"venin": {"name": "Sang corrompu", "rarity": "non_commun", "family": "alchimistes", "elements": ["gel", "poison"],
+		"towers": ["alambic", "givre"], "needs": ["gel", "poison"],
+		"desc": "Le poison fait double dégâts aux ennemis ralentis."},
+	"miasme": {"name": "Miasme ardent", "rarity": "non_commun", "family": "alchimistes", "elements": ["feu", "poison"],
+		"towers": ["fournaise", "alambic"], "needs": ["feu", "poison"],
+		"desc": "Un ennemi à la fois en feu et empoisonné subit +50 % de dégâts de brûlure et de poison."},
+	"plasma": {"name": "Plasma", "rarity": "non_commun", "family": "alchimistes", "elements": ["feu", "electrique"],
+		"towers": ["bobine", "fournaise"], "needs": ["feu", "electrique"],
+		"desc": "Les éclairs de la Bobine mettent le feu : 4 dégâts/s de brûlure pendant 2 s."},
+	"electrolyse": {"name": "Électrolyse", "rarity": "non_commun", "family": "alchimistes", "elements": ["poison", "electrique"],
+		"towers": ["bobine", "alambic"], "needs": ["poison", "electrique"],
+		"desc": "Les éclairs de la Bobine font +50 % de dégâts aux empoisonnés et prolongent leur poison de 1 s (6 s au plus)."},
 	# --- Rares ---
 	"echo": {"name": "Écho", "rarity": "rare", "family": "strateges", "towers": ["arbalete", "baliste"],
 		"needs": [["arbalete", "baliste"]],
@@ -107,7 +129,8 @@ const DATA := {
 
 ## --- Synergies -------------------------------------------------------------
 ## Chaque joker appartient à un clan. Avoir 2 puis 3 jokers d'un même clan
-## donne un bonus en plus. Certaines paires précises forment un duo, avec un effet à part.
+## donne un bonus en plus. Certaines paires précises de jokers (DUOS, appelées « Paire » à
+## l'écran pour ne pas les confondre avec les jokers duo d'éléments) ont un effet à part.
 const FAMILY_STEPS := [2, 3]
 const FAMILIES := {
 	"batisseurs": {"name": "Bâtisseurs", "symbol": "■", "color": Color("d9a066"),
@@ -210,7 +233,7 @@ static func active_synergies(held: Array) -> Array[String]:
 			out.append("%s %s (%d)" % [FAMILIES[f]["symbol"], FAMILIES[f]["name"], lvl])
 	for d in DUOS:
 		if has_duo(held, d):
-			out.append("Duo " + DUOS[d]["name"])
+			out.append("Paire " + DUOS[d]["name"])
 	return out
 
 
@@ -229,7 +252,7 @@ static func would_unlock(held: Array, id: String) -> String:
 		parts.append("%s %s %d" % [FAMILIES[f]["symbol"], FAMILIES[f]["name"], lvl])
 	var duo := duo_of(id)
 	if duo != "" and has_duo(after, duo):
-		parts.append("Duo " + DUOS[duo]["name"])
+		parts.append("Paire " + DUOS[duo]["name"])
 	return ", ".join(parts)
 
 
@@ -237,6 +260,23 @@ static func would_unlock(held: Array, id: String) -> String:
 static func describe_family(family: String) -> String:
 	var f: Dictionary = FAMILIES[family]
 	return "%s — 2 : %s  3 : %s" % [f["name"], f["bonus"][2], f["bonus"][3]]
+
+
+## Jokers duo d'éléments : paire d'éléments -> joker (dans l'ordre de TowerTypes.ELEMENTS).
+const ELEMENT_DUOS := {
+	"feu+gel": "sublimation", "feu+poison": "miasme", "feu+electrique": "plasma",
+	"gel+poison": "venin", "gel+electrique": "conduction", "poison+electrique": "electrolyse",
+}
+
+
+## Les deux éléments d'un joker duo, ou [] pour un autre joker.
+static func elements_of(id: String) -> Array:
+	return DATA[id].get("elements", [])
+
+
+## « Feu + Glace » : les éléments d'un joker duo, lisibles.
+static func elements_text(id: String) -> String:
+	return " + ".join(elements_of(id).map(func(t): return Cards.tag_name(t)))
 
 
 ## Tours concernées par un joker (pour afficher leur image), ou [].

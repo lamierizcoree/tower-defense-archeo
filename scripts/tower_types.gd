@@ -41,6 +41,13 @@ const AWAKEN_COST := 1.5
 
 const ORDER := ["arbalete", "baliste", "mortier", "givre", "alambic", "totem", "carabine", "fournaise", "bobine"]
 
+## Éléments : une tour à effet spécial en a un (la première de ses étiquettes qui est un élément).
+## On ne peut pas poser plus de ELEMENT_MAX tours d'un même élément à la fois sur la carte,
+## toutes tours de cet élément confondues. Les tours sans élément (Arbalète, Baliste, Mortier,
+## Carabine, Totem) n'ont pas de limite. Les jokers duo marchent sur une paire d'éléments.
+const ELEMENTS := ["feu", "gel", "poison", "electrique"]
+const ELEMENT_MAX := 2
+
 ## Nombre de cibles maximum de la Bobine, tous bonus compris.
 const ZAP_MAX_TARGETS := 6
 
@@ -212,6 +219,14 @@ static func get_type(id: String) -> Dictionary:
 
 
 ## Étiquettes d'une tour : son identifiant, "tour", puis celles de DATA.
+## Élément d'une tour ("feu", "gel", "poison", "electrique"), ou "" si elle n'en a pas.
+static func element_of(id: String) -> String:
+	for t in DATA[id].get("tags", []):
+		if t in ELEMENTS:
+			return t
+	return ""
+
+
 static func tags_of(id: String) -> Array:
 	var tags := [id, "tour"]
 	tags.append_array(DATA[id].get("tags", []))

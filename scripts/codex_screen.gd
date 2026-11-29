@@ -118,7 +118,7 @@ func _draw_jokers(font: Font) -> void:
 		UI.joker_tip(self, tip, mouse, Run.jokers if Run.codex_return.ends_with("map.tscn") else null)
 
 
-## Les clans de jokers (bonus à 2 et 3 jokers) et les duos.
+## Les clans de jokers (bonus à 2 et 3 jokers) et les paires.
 func _draw_synergies(font: Font) -> void:
 	var rows := []
 	for f in Jokers.FAMILIES:
@@ -134,9 +134,9 @@ func _draw_synergies(font: Font) -> void:
 		var duo: Dictionary = Jokers.DUOS[d]
 		var a: String = Jokers.get_joker(duo["jokers"][0])["name"]
 		var b: String = Jokers.get_joker(duo["jokers"][1])["name"]
-		rows.append([Color("ff9f6b"), "Duo " + duo["name"], "Duo", "%s + %s : %s" % [a, b, duo["desc"]], duo.get("towers", [])])
+		rows.append([Color("ff9f6b"), "Paire " + duo["name"], "Paire", "%s + %s : %s" % [a, b, duo["desc"]], duo.get("towers", [])])
 	row_h = minf(ROW_H, (ROW_BOTTOM - ROW_TOP) / rows.size())
 	for i in rows.size():
 		_draw_row(font, i, rows[i][0], rows[i][1], rows[i][2], rows[i][3], false, rows[i][4])
-	var foot := "Avoir plusieurs jokers d'un même clan, ou les deux jokers d'un duo, débloque un bonus en plus."
+	var foot := "Avoir plusieurs jokers d'un même clan, ou les deux jokers d'une paire, débloque un bonus en plus."
 	draw_string(font, Vector2(0, Grid.SCREEN.y - 18), foot, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 13, Color(1, 1, 1, 0.55))

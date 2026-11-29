@@ -197,11 +197,9 @@ Comme les reliques, les jokers ont 4 raretés. À chaque carte joker, les chance
 | Non commun | Cul-de-sac | Une tour bloquée sur 3 côtés ou plus inflige double dégâts |
 | Non commun | Long détour | Au début de chaque vague, +1 or toutes les 3 cases du chemin |
 | Non commun | Givre éternel | Ralentissements plus longs et plus forts |
-| Non commun | Venin glacé | Le poison fait double dégâts aux ennemis ralentis |
 | Non commun | Artilleur | Explosions du Mortier 50 % plus larges |
 | Non commun | Totems ancestraux | Les bonus de plusieurs Totems se cumulent |
 | Non commun | Braises ardentes | Brûlure de la Fournaise x2 |
-| Non commun | Conduction glacée | Éclairs de la Bobine +50 % contre les ralentis ou gelés |
 | Rare | Écho | Les tirs d'Arbalète et de Baliste rebondissent sur un 2e ennemi (pas les salves de l'Arbalète jumelle) |
 | Rare | Fiole instable | Un ennemi empoisonné qui meurt explose |
 | Rare | Sablier ancien | Première vague de chaque niveau : ennemis 30 % plus lents |
@@ -210,6 +208,23 @@ Comme les reliques, les jokers ont 4 raretés. À chaque carte joker, les chance
 | Légendaire | Esprit de meute | +10 % de cadence par autre tour du même type posée (+50 % au maximum) |
 | Légendaire | Trésor maudit | Or gagné pendant les vagues x2, mais ennemis +25 % de PV |
 | Légendaire | Architecte fou | 10 murs de plus au début de chaque niveau, mais cartes de tour 50 % plus chères |
+
+#### Les jokers duo d'éléments
+
+Quatre tours ont un **élément** : Fournaise (Feu), Givre (Glace), Alambic (Poison), Bobine (Électrique). Les autres (Arbalète, Baliste, Mortier, Carabine, Totem) n'en ont pas. On ne peut pas avoir **plus de 2 tours d'un même élément** posées à la fois sur la carte, toutes tours de cet élément confondues (si une 2e tour de Feu arrive, Fournaise + elle = 2 au maximum). Les tours sans élément n'ont pas de limite. Revendre une tour libère sa place.
+
+Pour chaque paire d'éléments, un **joker duo** (peu commun, clan Alchimistes) fait réagir les deux effets. Il n'est proposé que si le deck de l'expédition contient les deux éléments.
+
+| Joker duo | Éléments | Effet |
+|---|---|---|
+| Sublimation | Feu + Glace | Boules de feu +60 % de dégâts et de brûlure contre les ralentis ou gelés |
+| Miasme ardent | Feu + Poison | Un ennemi en feu et empoisonné subit +50 % de brûlure et de poison |
+| Plasma | Feu + Électrique | Les éclairs de la Bobine mettent le feu (4 dégâts/s pendant 2 s) |
+| Sang corrompu | Glace + Poison | Le poison fait double dégâts aux ennemis ralentis (ancien Venin glacé) |
+| Conduction | Glace + Électrique | Éclairs de la Bobine +50 % contre les ralentis ou gelés (ancienne Conduction glacée) |
+| Électrolyse | Poison + Électrique | Éclairs +50 % contre les empoisonnés, et chaque éclair prolonge leur poison de 1 s (6 s au plus) |
+
+La brûlure (Fournaise, obus incendiaires du Mortier, Plasma) est un effet à part du poison : un ennemi peut être à la fois en feu et empoisonné. Seul le vrai poison (Alambic) compte pour Acide, la Fiole instable et le palier 3 des Alchimistes. Réglages : `ELEMENT_MAX` dans `scripts/tower_types.gd`, constantes en haut de `scripts/data/jokers.gd`.
 
 #### Les légendaires à pacte
 
@@ -224,19 +239,19 @@ Quatre légendaires changent complètement la suite de l'expédition, contre une
 
 ### Les synergies de jokers
 
-Chaque joker appartient à un **clan**. Avoir 2 puis 3 jokers d'un même clan donne un bonus en plus. Certaines paires forment un **duo** avec un effet à part. Les cartes de récompense indiquent ce qu'un joker activerait, et le carnet a un onglet « Synergies ».
+Chaque joker appartient à un **clan**. Avoir 2 puis 3 jokers d'un même clan donne un bonus en plus. Certaines paires précises de jokers forment une **paire** avec un effet à part (appelée « duo » avant l'arrivée des jokers duo d'éléments). Les cartes de récompense indiquent ce qu'un joker activerait, et le carnet a un onglet « Synergies ».
 
 | Clan | Jokers | 2 jokers | 3 jokers |
 |---|---|---|---|
 | ■ Bâtisseurs | Maçon, Briques creuses, Fondations, Cul-de-sac, Architecte fou | Tours +10 % de portée | +6 % de dégâts par mur ou rocher collé à la tour |
 | $ Marchands | Pillard, Prime de chasse, Butin de fouille, Long détour, Trésor maudit | +15 or au début de chaque niveau | 75 % de l'or restant devient du trésor (au lieu de 50 %) |
-| ⚗ Alchimistes | Venin glacé, Fiole instable, Givre éternel, Artilleur, Sablier ancien, Braises ardentes, Conduction glacée | Effets spéciaux +20 % | Ennemi ralenti et empoisonné : +25 % de dégâts subis |
+| ⚗ Alchimistes | Fiole instable, Givre éternel, Artilleur, Sablier ancien, Braises ardentes, et les 6 jokers duo d'éléments | Effets spéciaux +20 % | Ennemi ralenti et empoisonné : +25 % de dégâts subis |
 | ♜ Stratèges | Écho, Totems ancestraux, Esprit de meute, Écrin double, Rempart, Surtension | Tours +10 % de cadence | Niveau sans aucune fuite : +2 vies |
 
-| Duo | Jokers | Effet |
+| Paire | Jokers | Effet |
 |---|---|---|
 | Forteresse | Maçon + Cul-de-sac | Tour bloquée sur 3 côtés : +25 % de portée |
-| Cryotoxine | Venin glacé + Givre éternel | Le poison ralentit aussi de 15 % |
+| Cryotoxine | Sang corrompu + Givre éternel | Le poison ralentit aussi de 15 % |
 | Poudre noire | Fiole instable + Artilleur | Explosion de la Fiole 50 % plus large, dégâts x2 |
 | Chasseur de primes | Prime de chasse + Butin de fouille | Élites et boss : +10 or |
 | Cartographe | Long détour + Sablier ancien | Long détour : +1 or toutes les 2 cases au lieu de 3 |
@@ -267,7 +282,7 @@ Un effet joué entre deux vagues compte à partir de la vague suivante ; joué p
 
 **Construire son deck** (camp de base, bouton « Deck de cartes ») : 20 cartes exactement, 6 exemplaires au plus par carte, au moins une carte de tour et une carte de murs. Les cartes se débloquent avec le rang d'archéologue (colonne « Rang »). Deck de départ : 6 Pierres taillées, 2 Arbalètes, 1 Carabine, 2 Givres, 1 Baliste, 1 Mortier, 1 Alambic, 1 Totem, 1 Fournaise, 1 Bobine, 2 Fosses à pieux, 1 Huile de lampe.
 
-**Étiquettes (tags)** : chaque carte a des étiquettes (son type, sa tour, et ce qu'elle fait : Tir, Monocible, Multicible, Feu, Électrique, Gel, Ralentit, Poison, Explosion, Zone, Piège…). Les jokers et reliques liés à une mécanique demandent des étiquettes, et ne sont proposés (récompenses, marchand, atelier, événements) que si le deck de l'expédition les contient : pas d'Artilleur sans Mortier dans le deck, pas de Venin glacé sans Poison et sans rien qui Ralentit, pas de Cœur du Colosse gelé sans Givre. L'infobulle du joker indique ce qu'il demande. Les étiquettes sont dans `scripts/tower_types.gd` (tours) et `scripts/data/cards.gd` (autres cartes), les demandes dans le champ `needs` des jokers.
+**Étiquettes (tags)** : chaque carte a des étiquettes (son type, sa tour, et ce qu'elle fait : Tir, Monocible, Multicible, Feu, Électrique, Glace, Ralentit, Poison, Explosion, Zone, Piège…). Les jokers et reliques liés à une mécanique demandent des étiquettes, et ne sont proposés (récompenses, marchand, atelier, événements) que si le deck de l'expédition les contient : pas d'Artilleur sans Mortier dans le deck, pas de joker duo sans ses deux éléments (Sang corrompu demande Glace et Poison), pas de Cœur du Colosse gelé sans Givre. L'infobulle du joker indique ce qu'il demande. Les étiquettes sont dans `scripts/tower_types.gd` (tours) et `scripts/data/cards.gd` (autres cartes), les demandes dans le champ `needs` des jokers.
 
 **Améliorer ses cartes** : après chaque victoire, l'atelier de cartes permet d'améliorer une carte du deck. Chaque carte s'améliore 2 fois au plus, et l'amélioration dure toute l'expédition. Graver une relique (la détruire) donne une amélioration de plus.
 

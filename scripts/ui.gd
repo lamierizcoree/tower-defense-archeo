@@ -30,6 +30,9 @@ static func joker_tip(canvas: CanvasItem, id: String, mouse: Vector2, held = nul
 	# Lignes de texte : [texte, taille, couleur, retrait]
 	var lines: Array = []
 	lines.append([j["desc"], 14, Color(1, 1, 1, 0.9), 0.0])
+	if not Jokers.elements_of(id).is_empty():
+		lines.append(["", 6, OFF, 0.0])
+		lines.append(["Joker duo d'éléments : %s" % Jokers.elements_text(id), 14, Color("ffb37a"), 0.0])
 
 	var in_run: bool = held != null
 	var hand: Array = held if in_run else []
@@ -62,13 +65,13 @@ static func joker_tip(canvas: CanvasItem, id: String, mouse: Vector2, held = nul
 			txt += "  [%s]" % state
 		lines.append([txt, 13, c, IN])
 
-	# Duo : une paire précise de jokers
+	# Paire : deux jokers précis qui vont ensemble
 	var duo := Jokers.duo_of(id)
 	if duo != "":
 		var d: Dictionary = Jokers.DUOS[duo]
 		var partner: String = Jokers.get_joker(Jokers.partner_of(id))["name"]
 		lines.append(["", 6, OFF, 0.0])
-		lines.append(["Duo %s  (avec %s)" % [d["name"], partner], 14, Color("ffcf9f"), 0.0])
+		lines.append(["Paire %s  (avec %s)" % [d["name"], partner], 14, Color("ffcf9f"), 0.0])
 		var c := OFF
 		var txt: String = d["desc"]
 		if in_run and Jokers.has_duo(hand, duo):
@@ -109,7 +112,7 @@ static func joker_tip(canvas: CanvasItem, id: String, mouse: Vector2, held = nul
 	canvas.draw_rect(r, Color("1d1a24"))
 	canvas.draw_rect(r, color, false, 2.0)
 	canvas.draw_string(font, r.position + Vector2(12, 26), j["name"], HORIZONTAL_ALIGNMENT_LEFT, W - 24, 18, Color.WHITE)
-	var sub := "Joker %s%s" % [Jokers.RARITY_NAMES[j["rarity"]].to_lower(), "  ·  en main" if owned else ""]
+	var sub := "Joker %s%s%s" % ["duo " if not Jokers.elements_of(id).is_empty() else "", Jokers.RARITY_NAMES[j["rarity"]].to_lower(), "  ·  en main" if owned else ""]
 	canvas.draw_string(font, r.position + Vector2(12, 46), sub, HORIZONTAL_ALIGNMENT_LEFT, W - 24, 13, color)
 	var y := r.position.y + 56.0
 	for k in lines.size():
@@ -130,7 +133,7 @@ static func joker_tip(canvas: CanvasItem, id: String, mouse: Vector2, held = nul
 		canvas.draw_string(font, Vector2(cx - slot / 2.0, y + 72), TowerTypes.get_type(towers[i])["name"], HORIZONTAL_ALIGNMENT_CENTER, slot, 12, Color.WHITE)
 
 
-## Infobulle des synergies actives (clans et duos) avec leurs effets.
+## Infobulle des synergies actives (clans et paires) avec leurs effets.
 static func synergy_tip(canvas: CanvasItem, held: Array, mouse: Vector2) -> void:
 	var font := ThemeDB.fallback_font
 	const W := 380.0
@@ -146,7 +149,7 @@ static func synergy_tip(canvas: CanvasItem, held: Array, mouse: Vector2) -> void
 				lines.append(["%d : %s" % [step, fam["bonus"][step]], 13, Color(1, 1, 1, 0.88)])
 	for d in Jokers.DUOS:
 		if Jokers.has_duo(held, d):
-			lines.append(["Duo " + Jokers.DUOS[d]["name"], 14, Color("ffcf9f")])
+			lines.append(["Paire " + Jokers.DUOS[d]["name"], 14, Color("ffcf9f")])
 			lines.append([Jokers.DUOS[d]["desc"], 13, Color(1, 1, 1, 0.88)])
 	if lines.is_empty():
 		return
