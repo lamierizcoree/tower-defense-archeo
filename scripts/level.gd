@@ -712,7 +712,7 @@ func _try_place_tower(cell: Vector2i, slot: int) -> void:
 		return
 	var element := TowerTypes.element_of(id)
 	if element != "" and element_count(element) >= TowerTypes.ELEMENT_MAX:
-		_say("%d tours %s au maximum à la fois (revends-en une)" % [TowerTypes.ELEMENT_MAX, Cards.tag_name(element)], 3.0)
+		_say("%d tours %s au maximum dans ce niveau" % [TowerTypes.ELEMENT_MAX, Cards.tag_name(element)], 3.0)
 		return
 	if gold < cost:
 		_say("Pas assez d'or (%d)" % cost)

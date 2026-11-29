@@ -42,7 +42,7 @@ const AWAKEN_COST := 1.5
 const ORDER := ["arbalete", "baliste", "mortier", "givre", "alambic", "totem", "carabine", "fournaise", "bobine"]
 
 ## Éléments : une tour à effet spécial en a un (la première de ses étiquettes qui est un élément).
-## On ne peut pas poser plus de ELEMENT_MAX tours d'un même élément à la fois sur la carte,
+## On ne peut pas poser plus de ELEMENT_MAX tours d'un même élément sur la carte,
 ## toutes tours de cet élément confondues. Les tours sans élément (Arbalète, Baliste, Mortier,
 ## Carabine, Totem) n'ont pas de limite. Les jokers duo marchent sur une paire d'éléments.
 const ELEMENTS := ["feu", "gel", "poison", "electrique"]

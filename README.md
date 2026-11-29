@@ -211,7 +211,7 @@ Comme les reliques, les jokers ont 4 raretés. À chaque carte joker, les chance
 
 #### Les jokers duo d'éléments
 
-Quatre tours ont un **élément** : Fournaise (Feu), Givre (Glace), Alambic (Poison), Bobine (Électrique). Les autres (Arbalète, Baliste, Mortier, Carabine, Totem) n'en ont pas. On ne peut pas avoir **plus de 2 tours d'un même élément** posées à la fois sur la carte, toutes tours de cet élément confondues (si une 2e tour de Feu arrive, Fournaise + elle = 2 au maximum). Les tours sans élément n'ont pas de limite. Revendre une tour libère sa place.
+Quatre tours ont un **élément** : Fournaise (Feu), Givre (Glace), Alambic (Poison), Bobine (Électrique). Les autres (Arbalète, Baliste, Mortier, Carabine, Totem) n'en ont pas. On ne peut pas avoir **plus de 2 tours d'un même élément** posées sur la carte, toutes tours de cet élément confondues (si une 2e tour de Feu arrive, Fournaise + elle = 2 au maximum). Les tours sans élément n'ont pas de limite.
 
 Pour chaque paire d'éléments, un **joker duo** (peu commun, clan Alchimistes) fait réagir les deux effets. Il n'est proposé que si le deck de l'expédition contient les deux éléments.
 
