@@ -48,7 +48,7 @@ var walls := {}                      # Vector2i -> true
 var sealed := {}                     # murs que les fouisseurs ne peuvent pas creuser (Sceau de granit)
 var towers := {}                     # Vector2i -> Tower
 var enemies: Array[Enemy] = []
-var path_previews: Array = []        # un chemin par entrée
+var path_previews: Array = []        # un chemin par entrée (terrier, grotte)
 
 var waves: Array = []
 var wave_index := -1                 # vague en cours ou dernière jouée (-1 = aucune)
@@ -132,7 +132,12 @@ func _ready() -> void:
 	_setup_deck()
 	_shift_dunes()
 	_refresh_paths()
-	_say("Prépare ta défense, puis lance le siège" if siege else "Joue tes cartes, puis lance la vague")
+	if Run.tutorial:
+		_say("Joue tes cartes, puis lance la vague")
+	elif siege:
+		_say("Siège : prépare ta défense, puis lance le compte à rebours", 4.0)
+	else:
+		_say(biome["intro"], 4.0)
 	projectiles = Projectiles.new()
 	add_child(projectiles)
 	var layer := CanvasLayer.new()
@@ -433,6 +438,7 @@ func _on_enemy_reached_goal(e: Enemy) -> void:
 	Run.lives -= e.lives_cost()
 	lives_lost += e.lives_cost()
 	leaks += 1
+	_say("Campement attaqué ! -%d vie%s" % [e.lives_cost(), "s" if e.lives_cost() > 1 else ""], 2.0)
 	if Run.has_joker("pillard"):
 		earn(6)
 	if Run.lives <= 0:
@@ -440,7 +446,7 @@ func _on_enemy_reached_goal(e: Enemy) -> void:
 		ended = true
 		for other in enemies:
 			other.set_process(false)
-		_say("L'expédition est perdue...", 99.0)
+		_say("Le campement est tombé !", 99.0)
 		get_tree().create_timer(1.5).timeout.connect(Run.level_lost)
 
 
@@ -1453,15 +1459,15 @@ func _draw() -> void:
 		for cell in p:
 			draw_circle(Grid.cell_to_world(cell), 4.0, Color(0.55, 0.2, 0.15, 0.5))
 
-	# Entrées (vert) et sortie (violet)
-	for s in spawns:
-		draw_rect(Grid.cell_rect(s).grow(-4), Color("4caf50"))
-	draw_rect(Grid.cell_rect(goal).grow(-4), Color("8e44ad"))
-
 	# Murs
 	Art.draw_wall_shadows(self, walls)
 	for cell in walls:
 		Art.draw_wall(self, cell, walls, biome["id"], sealed.has(cell))
+
+	# Entrées des ennemis (terriers, grotte de glace) et campement des archéologues
+	for s in spawns:
+		Art.draw_spawn(self, s, biome["id"], wave_running)
+	Art.draw_camp(self, goal, biome["id"], 1.0 - clampf(Run.lives / 10.0, 0.0, 1.0))
 
 	# Tempête : voile de sable
 	if storm:
@@ -1706,6 +1712,22 @@ func _draw_overlay() -> void:
 	# Tour posée
 	if Grid.in_bounds(cell) and towers.has(cell):
 		_draw_panel(font, mouse + Vector2(18, 18), _tower_panel(towers[cell].type_id, towers[cell]))
+		return
+	# Entrée des ennemis et campement
+	if cell in spawns:
+		_draw_panel(font, mouse + Vector2(18, 18), [_line(biome["spawn_name"], 16, Color.WHITE)]
+			+ _lines(biome["spawn_desc"]) + [_line("Les ennemis en sortent et marchent vers le campement.", 13, Color(1, 1, 1, 0.6))])
+	elif cell == goal:
+		_draw_panel(font, mouse + Vector2(18, 18), [_line(Biomes.CAMP_NAME, 16, Color.WHITE)]
+			+ _lines(Biomes.CAMP_DESC) + [_line("Vies restantes : %d" % Run.lives, 13, Color("ff8a5c"))])
+
+
+## Plusieurs lignes de fiche à partir d'un texte avec des retours à la ligne.
+func _lines(text: String) -> Array:
+	var out := []
+	for l in text.split("\n"):
+		out.append(_line(l))
+	return out
 
 
 ## Une ligne de fiche : [texte, taille, couleur]
@@ -1749,9 +1771,9 @@ func _tower_panel(id: String, t: Tower) -> Array:
 		"single":
 			if d.get("anti_air", false) and not line_mode:
 				lines.append(_line("Vise d'abord les volants (dégâts x%s contre eux)," % _num(d["air_damage"]).replace(".", ","), 13, Color("ffd59a")))
-				lines.append(_line("puis l'ennemi le plus proche de la sortie"))
+				lines.append(_line("puis l'ennemi le plus proche du campement"))
 			else:
-				lines.append(_line("Touche tout ce qui est sur la ligne" if line_mode else "Vise l'ennemi le plus proche de la sortie"))
+				lines.append(_line("Touche tout ce qui est sur la ligne" if line_mode else "Vise l'ennemi le plus proche du campement"))
 			if Run.has_joker("echo") and not line_mode:
 				lines.append(_line("Écho : rebondit sur un 2e ennemi (60 %)", 13, Color("ffd54a")))
 		"splash":

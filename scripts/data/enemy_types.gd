@@ -1,11 +1,11 @@
 class_name EnemyTypes
 extends RefCounted
 ## Les types d'ennemis. hp et speed sont les valeurs de base, avant la difficulté du niveau.
-## damage = vies perdues si l'ennemi atteint la sortie. score = points gagnés en le tuant.
+## damage = vies perdues si l'ennemi atteint le campement. score = points gagnés en le tuant.
 ## ability = capacité spéciale, affichée dans le détail des vagues.
 ## gold = or gagné en le tuant (3 si absent).
 ## splits / split_count = type et nombre d'ennemis libérés à sa mort.
-## flies = vole tout droit vers la sortie par-dessus les murs (le Mortier ne peut pas le toucher).
+## flies = vole tout droit vers le campement par-dessus les murs (le Mortier ne peut pas le toucher).
 ## heal = part des PV max rendue chaque seconde aux ennemis proches (heal_range en pixels).
 ## sabotage = [portée, durée, délai] : bloque la tour la plus proche pendant "durée" secondes.
 ## phase2 = le boss change de comportement sous la moitié de ses PV.
@@ -51,7 +51,7 @@ const DATA := {
 		"name": "ibis", "plural": "ibis", "shape": "bird",
 		"hp": 26.0, "speed": 58.0, "radius": 12.0, "color": Color("d8cfb8"),
 		"damage": 1, "score": 8, "flies": true,
-		"ability": "Oiseau momifié. Vole tout droit vers la sortie par-dessus les murs. Le Mortier ne peut pas le toucher.",
+		"ability": "Oiseau momifié. Vole tout droit vers le campement par-dessus les murs. Le Mortier ne peut pas le toucher.",
 	},
 	"embaumeur": {
 		"name": "embaumeur", "plural": "embaumeurs", "shape": "healer",
