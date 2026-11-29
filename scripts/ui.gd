@@ -196,9 +196,6 @@ static func deck_card(canvas: CanvasItem, r: Rect2, id: String, lvl: int, hot: b
 ## Petit symbole pour les cartes sans tour.
 static func card_symbol(canvas: CanvasItem, kind: String, at: Vector2, color: Color) -> void:
 	match kind:
-		"walls":
-			for k in 3:
-				canvas.draw_rect(Rect2(at + Vector2(-12 + (k % 2) * 6, 2 - k * 7), Vector2(18, 6)), color.lightened(0.15 * k))
 		"trap":
 			for k in 3:
 				var p := at + Vector2(-8 + k * 8, 6)

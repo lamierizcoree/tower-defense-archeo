@@ -12,7 +12,7 @@ const SCORE_PER_LEVEL := 0.15   # +15 % de score par niveau
 const ELITE_SHARE := 0.1        # Élites errants : 1 ennemi sur 10 devient élite
 const ELITE_HP := 2.5           # ... avec 2,5 fois plus de PV
 const SPEED_BONUS := 1.1        # Vents contraires : ennemis +10 % de vitesse
-const WALL_CARD_EXTRA := 2      # Fouilles coûteuses : les cartes de murs coûtent 2 or de plus
+const WALL_WAVE_MALUS := 1      # Carrière avare : 1 mur de moins gagné après chaque vague
 const RIVALRY_FROM := 3         # Rivalité : à partir de la 3e tour identique...
 const RIVALRY_RATE := 0.8       # ... ces tours tirent 20 % moins vite
 const START_GOLD := 0.75        # Bourse maigre : -25 % d'or au début de chaque niveau
@@ -27,8 +27,8 @@ const RULES := [
 		"desc": "1 ennemi sur 10 est un élite : PV x2,5, coûte 1 vie de plus, rapporte plus."},
 	{"id": "vitesse", "name": "Vents contraires",
 		"desc": "Tous les ennemis vont 10 % plus vite."},
-	{"id": "murs_chers", "name": "Fouilles coûteuses",
-		"desc": "Les cartes de murs coûtent 2 or de plus."},
+	{"id": "murs_rares", "name": "Carrière avare",
+		"desc": "1 mur de moins gagné après chaque vague (2 au lieu de 3)."},
 	{"id": "rivalite", "name": "Rivalité des ateliers",
 		"desc": "À partir de 3 tours identiques, ces tours tirent 20 % moins vite."},
 	{"id": "bourse", "name": "Bourse maigre",

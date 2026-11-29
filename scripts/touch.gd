@@ -2,7 +2,7 @@ extends Node
 ## Écran tactile (téléphone, tablette) : transforme les doigts en souris.
 ##   Toucher            : la souris se place sous le doigt (les infobulles s'affichent)
 ##   Toucher bref       : clic gauche, quand on lève le doigt
-##   Appui long (0,45 s) : clic droit (retirer un mur ou une tour, annuler une relique)
+##   Appui long (0,45 s) : clic droit (retirer un mur ou une torche, annuler une relique)
 ##                        et l'infobulle reste affichée sans rien choisir
 ##   Lever le doigt     : l'infobulle disparaît (3 s au plus sinon, voir tips.gd)
 ## Le clic se fait au relâché pour qu'on puisse d'abord lire l'infobulle en laissant le doigt.

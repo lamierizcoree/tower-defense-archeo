@@ -1,6 +1,6 @@
 extends Node2D
 ## Construire son deck au camp de base : 20 cartes choisies parmi celles débloquées,
-## avec au moins une carte de tour et une carte de murs. Les cartes se débloquent
+## avec au moins une carte de tour (les murs ne sont plus des cartes). Les cartes se débloquent
 ## avec le rang d'archéologue. Le deck est sauvegardé dans le profil.
 
 const ROW_H := 37.0
@@ -71,16 +71,13 @@ func _draw() -> void:
 	draw_rect(Screen.visible_rect(), Color("231d19"))
 	draw_string(font, Vector2(0, 52), "Ton deck de cartes", HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 32, Color("ffe066"))
 	var towers := 0
-	var walls := 0
 	for id in counts:
 		if Cards.kind_of(id) == "tower":
 			towers += counts[id]
-		elif Cards.kind_of(id) == "walls":
-			walls += counts[id]
-	var head := "%d / %d cartes  ·  %d de tour  ·  %d de murs  ·  %d exemplaires au plus par carte" % [_total(), Cards.DECK_SIZE, towers, walls, Cards.MAX_COPIES]
+	var head := "%d / %d cartes  ·  %d de tour  ·  %d exemplaires au plus par carte" % [_total(), Cards.DECK_SIZE, towers, Cards.MAX_COPIES]
 	draw_string(font, Vector2(0, 84), head, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 15, Color.WHITE)
 	var problem := Cards.deck_problem(counts)
-	var info := "Retire une carte (-) pour en ajouter une autre (+). Main de départ : %d cartes, dont toujours une tour et une carte de murs. +%d cartes après chaque vague." % [Cards.DRAW_START, Cards.DRAW_PER_WAVE]
+	var info := "Retire une carte (-) pour en ajouter une autre (+). Main de départ : %d cartes, dont toujours une tour. +%d cartes après chaque vague. Murs : %d au départ, +%d par vague." % [Cards.DRAW_START, Cards.DRAW_PER_WAVE, Cards.BASE_WALLS, Cards.WALLS_PER_WAVE]
 	draw_string(font, Vector2(0, 108), problem + "  Sinon, le deck de départ sera utilisé." if problem != "" else info, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 13, Color(1, 0.55, 0.45) if problem != "" else Color(1, 1, 1, 0.55))
 
 	var ids := Cards.camp_ids()

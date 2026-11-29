@@ -3,7 +3,8 @@ extends Node2D
 ##
 ## Contrôles :
 ##   Clic gauche  : poser un mur, ou jouer la carte choisie (tour ou torche sur un mur, piège sur une case libre)
-##   Clic droit   : retirer une tour ou une torche, sinon un mur (le mur revient dans la réserve)
+##   Clic droit   : retirer une torche, sinon un mur sans tour (il revient dans la réserve, sans coût)
+##                  Une tour posée est définitive.
 ##   1            : mode Mur
 ##   2 à 9, 0     : choisir ou jouer une carte de la main (voir data/cards.gd)
 ##   Espace       : lancer la vague suivante
@@ -15,6 +16,7 @@ extends Node2D
 
 const KILL_REWARD := 3
 const WAVE_BONUS := 10
+const START_GOLD := 60   # or au début du 1er niveau, +5 par niveau ensuite
 const SPAWN_INTERVAL := 0.7
 const DUNES_PER_WAVE := 4
 const STORM_RANGE := 0.75
@@ -70,7 +72,7 @@ var gold := 0
 var gold_rest := 0.0   # morceaux d'or pas encore entiers (voir earn)
 var leaks := 0          # ennemis qui se sont échappés dans ce niveau (mission « aucune fuite »)
 var upgrade_cell := Vector2i(-1, -1)  # tour dont le menu d'amélioration est ouvert
-var walls_left := 0     # murs encore à poser (Cards.BASE_WALLS au début, plus les cartes de murs)
+var walls_left := 0     # murs encore dans la réserve (start_walls() au début, puis wave_walls() après chaque vague)
 
 # Deck de cartes : on garde des index dans Run.deck
 var draw_pile: Array = []
@@ -88,7 +90,7 @@ var tut_start := {}       # ce qui est noté au début de l'étape
 const TUT_W := 400.0
 var selected_relic := -1   # index dans Run.relics de la relique à poser (-1 = aucune)
 ## Reliques jetables : une relique posée sur une tour est engagée pour le niveau (on ne peut plus
-## la retirer) et elle est consommée à la fin du niveau, même si sa tour a été revendue.
+## la retirer) et elle est consommée à la fin du niveau.
 var used_relics: Array[int] = []   # index dans Run.relics des reliques posées pendant ce niveau
 var ended := false
 var message := ""
@@ -105,7 +107,6 @@ var level_kills := 0
 var gold_earned := 0             # or gagné pendant le niveau (ennemis, vagues, jokers)
 var lives_lost := 0
 var score_start := 0
-var sold_towers: Array = []      # tours revendues : [nom, dégâts, éliminations]
 var glyphs_found := 0            # glyphes d'éveil ramassés dans ce niveau
 var glyph_fx: Array = []         # glyphes qui s'envolent après la mort d'un élite : {"pos", "t"}
 
@@ -126,14 +127,15 @@ func _ready() -> void:
 	else:
 		waves = Levels.make_waves(Run.rng, Run.biome_index, Run.current.x, node["type"])
 		_apply_difficulty_to_waves()
-	gold = Tutorial.START_GOLD if Run.tutorial else 70 + 5 * (Run.biome_index * 5 + Run.current.x)
+	# 10 or de moins qu'avec les anciennes cartes de murs : les murs sont gratuits maintenant.
+	gold = Tutorial.START_GOLD if Run.tutorial else START_GOLD + 5 * (Run.biome_index * 5 + Run.current.x)
 	if Difficulty.active("bourse"):
 		gold = int(gold * Difficulty.START_GOLD)
 	if Run.has_joker("rempart"):
 		Run.lives += 2
 	if Run.has_family("marchands", 2):
 		gold += Jokers.MARCHANDS_GOLD
-	walls_left = Cards.BASE_WALLS + (Jokers.ARCHITECTE_WALLS if Run.has_joker("architecte") else 0)
+	walls_left = start_walls()
 	_setup_deck()
 	_shift_dunes()
 	_refresh_paths()
@@ -251,7 +253,29 @@ func _end_wave() -> void:
 	_tick_cards()
 	_shift_dunes()
 	var drawn := _draw_cards(Cards.DRAW_PER_WAVE - (Jokers.PLANS_DRAW if Run.has_joker("plans") else 0))
-	_say("Vague terminée ! +%d or, %d carte%s piochée%s" % [WAVE_BONUS, drawn, "s" if drawn > 1 else "", "s" if drawn > 1 else ""])
+	var new_walls := wave_walls()
+	walls_left += new_walls
+	_say("+%d or, +%d murs, +%d carte%s" % [WAVE_BONUS, new_walls, drawn, "s" if drawn > 1 else ""])
+
+
+## Murs dans la réserve au début du niveau.
+func start_walls() -> int:
+	var n := Cards.BASE_WALLS
+	if Run.has_joker("moellons"):
+		n += Jokers.MOELLONS_WALLS
+	if Run.has_joker("architecte"):
+		n += Jokers.ARCHITECTE_WALLS
+	return n
+
+
+## Murs ajoutés à la réserve après chaque vague (ou chaque renfort du siège).
+func wave_walls() -> int:
+	var n := Cards.WALLS_PER_WAVE
+	if Run.has_joker("briques"):
+		n += Jokers.BRIQUES_WALLS
+	if Difficulty.active("murs_rares"):
+		n -= Difficulty.WALL_WAVE_MALUS
+	return maxi(0, n)
 
 
 ## Dernière vague finie (ou siège tenu) : trésor, mission, bilan.
@@ -307,6 +331,9 @@ func _siege_step() -> void:
 	_draw_cards(1)
 	siege_cards += 1
 	var text := "Livraison : "
+	if wave_index > 0:   # le premier renfort part avec la réserve de départ
+		walls_left += wave_walls()
+		text = "+%d murs  ·  Livraison : " % wave_walls()
 	if hand.size() > before:
 		text += Cards.get_card(_card_id(hand.size() - 1))["name"]
 	else:
@@ -675,7 +702,7 @@ func _try_place_wall(cell: Vector2i) -> void:
 		_say("Carrière épuisée : %d murs au maximum" % Difficulty.WALL_LIMIT)
 		return
 	if walls_left <= 0:
-		_say("Plus de murs : joue une carte de murs")
+		_say("Plus de murs : +%d après la prochaine vague, ou retires-en un (clic droit)" % wave_walls())
 		return
 	if _cell_has_enemy(cell):
 		_say("Un ennemi est sur cette case")
@@ -985,16 +1012,7 @@ func _draw_upgrade_menu(font: Font, t: Tower, mouse: Vector2) -> void:
 
 func _remove_at(cell: Vector2i) -> void:
 	if towers.has(cell):
-		var t: Tower = towers[cell]
-		if t.dealt > 0.0 or t.kills > 0:
-			sold_towers.append([t.display_name() + " (revendue)", t.dealt, t.kills, t.data["color"]])
-		gold += t.spent / 2  # on récupère la moitié de ce qu'elle a coûté ; ses reliques restent consommées
-		if upgrade_cell == cell:
-			upgrade_cell = Vector2i(-1, -1)
-		t.relics.clear()   # ses reliques restent dans used_relics : elles seront consommées
-		t.queue_free()
-		towers.erase(cell)
-		_update_seals()
+		_say("Une tour posée est définitive : ni elle ni son mur ne se retirent")
 	elif lighting and lighting.torches.has(cell):
 		lighting.remove_torch(cell)   # la carte est déjà dans la défausse
 		_say("Torche retirée")
@@ -1003,14 +1021,14 @@ func _remove_at(cell: Vector2i) -> void:
 		astar.set_point_solid(cell, false)
 		dig_astar.set_point_solid(cell, false)
 		sealed.erase(cell)
-		walls_left += 1  # le mur revient dans la réserve
+		walls_left += 1  # le mur revient dans la réserve, sans coût
 		_on_grid_changed()
 
 
 # --- Cartes ------------------------------------------------------------------
 
 ## Début du niveau : tout le deck est mélangé dans la pioche, puis on pioche la main de départ,
-## qui contient toujours au moins une carte de tour et une carte de murs.
+## qui contient toujours au moins une carte de tour.
 func _setup_deck() -> void:
 	if Run.tutorial:
 		# main et pioche fixées pour que les explications collent (voir data/tutorial.gd)
@@ -1020,8 +1038,7 @@ func _setup_deck() -> void:
 	draw_pile = range(Run.deck.size())
 	_shuffle(draw_pile)
 	_draw_cards(Cards.DRAW_START)
-	_force_kind("tower", "walls")
-	_force_kind("walls", "tower")
+	_force_kind("tower", "")
 	if lighting_needed() and _hand_count("light") == 0:
 		# tombeau : toujours une torche dans la main de départ
 		for k in draw_pile.size():
@@ -1072,7 +1089,7 @@ func _hand_count(kind: String) -> int:
 
 
 ## S'il n'y a aucune carte de ce type en main, on en échange une avec la pioche,
-## sans retirer la seule carte de l'autre type obligatoire (keep).
+## sans retirer la seule carte de l'autre type obligatoire (keep, "" = aucun).
 func _force_kind(kind: String, keep: String) -> void:
 	if _hand_count(kind) > 0:
 		return
@@ -1119,9 +1136,6 @@ func card_cost(deck_index: int) -> int:
 				cost *= 0.75
 			if Run.has_joker("architecte"):
 				cost *= Jokers.ARCHITECTE_TOWER
-		"walls":
-			if Difficulty.active("murs_chers"):
-				cost += Difficulty.WALL_CARD_EXTRA
 	return int(ceil(cost))
 
 
@@ -1146,10 +1160,6 @@ func _click_card(slot: int) -> void:
 	var lvl: int = Run.deck[index]["lvl"]
 	var c := Cards.get_card(id)
 	match kind:
-		"walls":
-			var n: int = c["walls"][lvl] + (Jokers.BRIQUES_WALLS if Run.has_joker("briques") else 0)
-			walls_left += n
-			_say("+%d murs" % n)
 		_:
 			effects.append({"id": id, "lvl": lvl, "waves": Cards.waves_of(id, lvl)})
 			_update_card_fx()
@@ -1337,10 +1347,9 @@ func _card_panel(slot: int) -> Array:
 		if card["lvl"] >= 1:
 			lines.append(_line("Carte améliorée : 30 % moins chère" + (", arrive au niveau 2" if card["lvl"] >= 2 else ""), 13, Color("ffd54a")))
 		lines.append(_line("Prix : %d or  ·  choisis-la, puis clique sur un mur" % card_cost(hand[slot]), 13, Color("ffe066")))
+		lines.append(_line("Définitive : une tour posée ne se retire plus", 13, Color(1, 1, 1, 0.6)))
 	else:
 		lines.append(_line(Cards.describe(id, card["lvl"])))
-		if c["kind"] == "walls" and Run.has_joker("briques"):
-			lines.append(_line("Briques creuses : +%d mur" % Jokers.BRIQUES_WALLS, 13, Color("ffd54a")))
 		var how := "choisis-la, puis clique sur une case libre" if c["kind"] == "trap" else "clique pour la jouer"
 		if c["kind"] == "light":
 			how = "choisis-la, puis clique sur un mur sans tour"
@@ -1351,8 +1360,8 @@ func _card_panel(slot: int) -> Array:
 ## Fiche de la réserve : murs, pioche, défausse et effets en cours.
 func _pile_panel() -> Array:
 	var lines := [_line("Murs à poser : %d" % walls_left, 17, Color.WHITE)]
-	lines.append(_line("%d murs au début du niveau, les cartes de murs en ajoutent" % (Cards.BASE_WALLS + (Jokers.ARCHITECTE_WALLS if Run.has_joker("architecte") else 0))))
-	lines.append(_line("Clic droit sur un mur : il revient dans la réserve", 13, Color(1, 1, 1, 0.6)))
+	lines.append(_line("%d murs au début du niveau, +%d après chaque vague" % [start_walls(), wave_walls()]))
+	lines.append(_line("Clic droit sur un mur sans tour : il revient dans la réserve, sans coût", 13, Color(1, 1, 1, 0.6)))
 	lines.append(_line("Pioche : %d cartes  ·  défausse : %d  ·  deck : %d" % [draw_pile.size(), discard.size(), Run.deck.size()], 14, Color.WHITE))
 	lines.append(_line("+%d cartes après chaque vague ; pioche vide = défausse remélangée" % Cards.DRAW_PER_WAVE, 13, Color(1, 1, 1, 0.6)))
 	if not effects.is_empty():
@@ -1959,7 +1968,7 @@ func _tower_panel(id: String, t: Tower) -> Array:
 			lines.append(_line("Clic ou U : améliorer (%d or)" % upgrade_cost(t), 13, Color("ffe066")))
 		elif t.tier == 3:
 			lines.append(_line("Clic ou U : éveil (%s%d or)" % ["1 glyphe + " if needs_glyph(t) else "", upgrade_cost(t)], 13, Color("ffb347")))
-		lines.append(_line("Revente (clic droit) : %d or" % (t.spent / 2), 13, Color(1, 1, 1, 0.6)))
+		lines.append(_line("Tour définitive : elle ne se retire pas", 13, Color(1, 1, 1, 0.6)))
 	else:
 		lines.append(_line("Reliques : %d (une seule légendaire)" % (2 if Run.has_joker("ecrin") else 1)))
 	return lines
@@ -2124,7 +2133,7 @@ func _tutorial_update() -> void:
 
 func _tutorial_next() -> void:
 	tut_step = mini(tut_step + 1, Tutorial.STEPS.size() - 1)
-	tut_start = {"walls_played": int(cards_played.get("walls", 0))}
+	tut_start = {}
 
 
 ## Rectangles du panneau et de ses boutons : {"panel", "next", "skip", "deck", "camp"}.
@@ -2216,7 +2225,6 @@ func _make_summary(treasure_kept: int) -> void:
 	for t in towers.values():
 		if is_instance_valid(t):
 			rows.append([t.display_name(), t.dealt, t.kills, t.data["color"]])
-	rows.append_array(sold_towers)
 	rows.sort_custom(func(a, b): return a[1] > b[1])
 	var total := 0.0
 	for r in rows:
