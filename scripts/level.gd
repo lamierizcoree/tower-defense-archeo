@@ -2139,7 +2139,7 @@ func _draw_tutorial() -> void:
 		UI.button(overlay, r["skip"], "Passer le tutoriel", r["skip"].has_point(mouse), true, 11)
 	if r.has("deck"):
 		UI.button(overlay, r["deck"], "Construire mon deck", r["deck"].has_point(mouse), true, 14)
-		UI.button(overlay, r["camp"], "Retour au camp", r["camp"].has_point(mouse), true, 14)
+		UI.button(overlay, r["camp"], "Partir en expédition" if Run.tutorial_first_run else "Retour au camp", r["camp"].has_point(mouse), true, 14)
 
 
 # --- Bilan de fin de niveau --------------------------------------------------

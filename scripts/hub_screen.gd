@@ -24,6 +24,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var p := get_global_mouse_position()
 	if BTN_PLAY.has_point(p):
+		if Run.first_launch():
+			Run.start_tutorial(true)   # la première expédition commence par le tutoriel (on peut le passer)
+			return
 		if not Run.started:
 			Run.new_run()
 		get_tree().change_scene_to_file("res://scenes/map.tscn")
@@ -84,6 +87,8 @@ func _draw() -> void:
 		draw_string(font, Vector2(0, 285), "Prochaine relique au rang %d (%s)" % [next[0], Relics.RARITY_NAMES[r["rarity"]].to_lower()], HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 14, Relics.RARITY_COLORS[r["rarity"]])
 
 	UI.button(self, BTN_PLAY, "Continuer l'expédition" if Run.started else "Nouvelle expédition", BTN_PLAY.has_point(mouse), true, 20)
+	if Run.first_launch():
+		draw_string(font, BTN_PLAY.position + Vector2(0, -8), "commence par le tutoriel (tu pourras le passer)", HORIZONTAL_ALIGNMENT_CENTER, BTN_PLAY.size.x, 12, Color(1, 1, 1, 0.55))
 	if Run.started:
 		UI.button(self, BTN_ABANDON, "Abandonner et repartir de zéro", BTN_ABANDON.has_point(mouse), true, 13)
 	UI.button(self, BTN_CODEX, "Carnet des reliques et pouvoirs", BTN_CODEX.has_point(mouse))
