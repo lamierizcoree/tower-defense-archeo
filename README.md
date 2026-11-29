@@ -143,7 +143,7 @@ Les deux boss ont **deux phases**. Sous la moitié de ses PV, le Scarabée-Roi a
 
 ### L'éveil des tours (formes finales)
 
-Les élites lâchent parfois un **glyphe d'éveil** (20 %, jusqu'à 40 % avec la stat Chance) et les boss en lâchent 2. Une tour niveau 3 peut s'éveiller (niveau 4) contre 1,5 fois son prix en or, avec le choix entre 2 formes finales.
+Les élites lâchent parfois un **glyphe d'éveil** (5 %, jusqu'à 10 % avec la stat Chance) et chaque boss en lâche 1 à coup sûr. Ils sont donc rares : il faut bien choisir quel type de tour éveiller. Une tour niveau 3 peut s'éveiller (niveau 4) contre 1,5 fois son prix en or, avec le choix entre 2 formes finales.
 
 Le premier éveil d'un type de tour coûte en plus un glyphe, et **ce choix est définitif pour le reste de l'expédition** : toutes les tours de ce type qui s'éveillent ensuite prennent la même forme, sans nouveau choix et pour de l'or seulement. C'est une vraie spécialisation de la run. À l'expédition suivante, tout est à rechoisir.
 
