@@ -30,10 +30,12 @@ var difficulty := 0                 # niveau de difficulté de l'expédition (vo
 var difficulty_unlocked_now := false  # cette expédition a débloqué un nouveau niveau
 var score_bonus := 0                # score ajouté par la difficulté à la fin
 var boss_killed := false            # le boss du niveau en cours a-t-il été tué ?
-var new_unlocks: Array[String] = []   # reliques débloquées au dernier niveau réussi
+var new_ranks: Array = []           # rangs d'architecte atteints au dernier niveau réussi (voir data/ranks.gd)
+var run_ranks: Array = []           # tous les rangs atteints pendant cette expédition
 var points_gained := 0               # points d'amélioration gagnés à la fin de l'expédition
 var finished := false
 var codex_return := "res://scenes/hub.tscn"   # écran où revenir en quittant le carnet
+var codex_tab := 0                  # onglet ouvert à l'arrivée dans le carnet
 var forge_free := false             # fusion offerte par le feu de camp
 var deck: Array = []                # cartes de l'expédition : {"id", "lvl"} (voir data/cards.gd)
 var glyphs := 0                     # glyphes d'éveil : lâchés par les élites et les boss
@@ -85,7 +87,8 @@ func new_run() -> void:
 	levels_cleared = 0
 	victory = false
 	finished = false
-	new_unlocks.clear()
+	new_ranks.clear()
+	run_ranks.clear()
 	_start_biome()
 
 
@@ -272,14 +275,14 @@ func deck_tags() -> Dictionary:
 	return Cards.deck_tags(deck)
 
 
-## Relique débloquée (rang d'archéologue) et utile avec le deck de l'expédition.
+## Relique débloquée (rang d'architecte) et utile avec le deck de l'expédition.
 func relic_available(id: String) -> bool:
 	return Profile.is_relic_unlocked(id) and Relics.fits_deck(id, deck_tags())
 
 
 ## Le joker peut-il être proposé (pas déjà en main, et utile avec le deck) ?
 func joker_available(id: String) -> bool:
-	return not id in jokers and Jokers.fits_deck(id, deck_tags())
+	return not id in jokers and Jokers.is_unlocked(id) and Jokers.fits_deck(id, deck_tags())
 
 
 ## Ajoute une relique tirée au hasard (rareté minimale). Si l'inventaire est plein,
@@ -324,7 +327,8 @@ func level_won() -> void:
 	levels_cleared += 1
 	score += 100 * (biome_index + 1)
 	var boss_id: String = biome()["boss"] if current_node()["type"] == "boss" and boss_killed else ""
-	new_unlocks = Profile.level_cleared(boss_id)
+	new_ranks = Profile.level_cleared(boss_id)
+	run_ranks.append_array(new_ranks)
 	if current_node()["type"] == "boss" and not Fossils.get_fossil(biome()["id"]).is_empty():
 		fossils.append(biome()["id"])   # la relique fossile du monde, à poser au sanctuaire
 	if current_node()["type"] == "boss" and biome_index == Biomes.count() - 1:

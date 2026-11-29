@@ -11,6 +11,8 @@ const BTN_RESET := Rect2(790, 690, 160, 32)
 const BTN_TUTORIAL := Rect2(10, 690, 200, 32)
 const BTN_DIFF_DOWN := Rect2(330, 580, 44, 40)
 const BTN_DIFF_UP := Rect2(586, 580, 44, 40)
+const RANK_AREA := Rect2(200, 166, 560, 30)     # ligne du rang : ouvre la liste des rangs
+const NEXT_AREA := Rect2(200, 268, 560, 26)
 
 var confirm_reset := false
 
@@ -35,6 +37,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_tree().change_scene_to_file("res://scenes/map.tscn")
 	elif BTN_CODEX.has_point(p):
 		Run.codex_return = "res://scenes/hub.tscn"
+		Run.codex_tab = 0
+		get_tree().change_scene_to_file("res://scenes/codex.tscn")
+	elif RANK_AREA.has_point(p) or NEXT_AREA.has_point(p):
+		Run.codex_return = "res://scenes/hub.tscn"
+		Run.codex_tab = 3   # onglet des rangs d'architecte
 		get_tree().change_scene_to_file("res://scenes/codex.tscn")
 	elif BTN_TUTORIAL.has_point(p):
 		Run.start_tutorial()
@@ -74,17 +81,32 @@ func _draw() -> void:
 	draw_string(font, Vector2(0, 90), "Camp de base", HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 40, Color("ffe066"))
 	draw_string(font, Vector2(0, 125), "Expéditions archéologiques au désert, sous la glace et dans un tombeau oublié", HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 16, Color(1, 1, 1, 0.6))
 
+	var prog := Profile.rank_progress()
+	var rank_line := "Rang d'architecte : %d / %d" % [Profile.rank, Ranks.max_rank()]
+	if prog[1] > 0:
+		rank_line += "   ·   expérience %d / %d" % [prog[0], prog[1]]
 	var lines := [
-		"Rang d'archéologue : %d" % Profile.rank,
+		rank_line,
 		"Expéditions : %d  ·  réussies : %d  ·  meilleur score : %d" % [Profile.runs, Profile.victories, Profile.best_score],
 		"Points d'amélioration : %d utilisés sur %d" % [Profile.points_used(), Profile.points_available()],
 	]
 	for i in lines.size():
 		draw_string(font, Vector2(0, 185 + i * 28), lines[i], HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 17 if i == 0 else 15, Color.WHITE if i == 0 else Color(1, 1, 1, 0.8))
-	var next := Profile.next_unlock()
-	if not next.is_empty():
-		var r := Relics.get_relic(next[1])
-		draw_string(font, Vector2(0, 285), "Prochaine relique au rang %d (%s)" % [next[0], Relics.RARITY_NAMES[r["rarity"]].to_lower()], HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 14, Relics.RARITY_COLORS[r["rarity"]])
+	if RANK_AREA.has_point(mouse) or NEXT_AREA.has_point(mouse):
+		draw_rect(RANK_AREA, Color(1, 1, 1, 0.06))
+		draw_rect(NEXT_AREA, Color(1, 1, 1, 0.06))
+	if prog[1] > 0:
+		# barre d'expérience sous la ligne du rang
+		var bar := Rect2(380, 192, 200, 4)
+		draw_rect(bar, Color(1, 1, 1, 0.12))
+		draw_rect(Rect2(bar.position, Vector2(bar.size.x * prog[0] / float(prog[1]), bar.size.y)), Color("ffe066"))
+	var next := Profile.next_rank()
+	var next_text := "Tous les rangs sont atteints !"
+	var next_color := Color("ffe066")
+	if next > 0:
+		next_text = "Prochain rang (%d) : %s   ·   voir tous les rangs" % [next, Ranks.entry_name(next)]
+		next_color = Ranks.entry_color(next)
+	draw_string(font, Vector2(0, 286), next_text, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 14, next_color)
 
 	UI.button(self, BTN_PLAY, "Continuer l'expédition" if Run.started else "Nouvelle expédition", BTN_PLAY.has_point(mouse), true, 20)
 	if Run.first_launch():

@@ -53,6 +53,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if CODEX_BUTTON.has_point(get_global_mouse_position()):
 			Run.codex_return = "res://scenes/map.tscn"
+			Run.codex_tab = 0
 			get_tree().change_scene_to_file("res://scenes/codex.tscn")
 			return
 		if FORGE_BUTTON.has_point(get_global_mouse_position()):
