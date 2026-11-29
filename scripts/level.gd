@@ -110,6 +110,11 @@ var lives_lost := 0
 var score_start := 0
 var glyphs_found := 0            # glyphes d'éveil ramassés dans ce niveau
 var glyph_fx: Array = []         # glyphes qui s'envolent après la mort d'un élite : {"pos", "t"}
+## Fiches des ennemis rencontrés pour la première fois (voir bestiary.gd), à montrer dans l'ordre.
+## Tant qu'il en reste, le jeu est en pause (Engine.time_scale à 0).
+var intros: Array[String] = []
+var intros_total := 0            # fiches de la série en cours (pour « 2 / 3 »)
+var speed_before_intro := 1.0   # vitesse du jeu (x1 ou x2) à remettre après les fiches
 
 
 func _ready() -> void:
@@ -167,6 +172,25 @@ func _exit_tree() -> void:
 	Engine.time_scale = 1.0
 
 
+## Un ennemi apparaît : si on ne l'avait jamais vu, sa fiche s'ouvre et le jeu se met en pause.
+func _meet_enemy(type_id: String) -> void:
+	if not Profile.mark_enemy_seen(type_id):
+		return
+	if intros.is_empty():
+		speed_before_intro = Engine.time_scale if Engine.time_scale > 0.0 else 1.0
+		intros_total = 0
+		Engine.time_scale = 0.0
+	intros.append(type_id)
+	intros_total += 1
+
+
+## Ferme la fiche affichée ; la partie reprend après la dernière.
+func _next_intro() -> void:
+	intros.pop_front()
+	if intros.is_empty():
+		Engine.time_scale = speed_before_intro
+
+
 func _load_layout() -> void:
 	for g in [astar, dig_astar]:
 		g.region = Rect2i(0, 0, Grid.COLS, Grid.ROWS)
@@ -198,7 +222,7 @@ func _process(delta: float) -> void:
 	if message_time > 0.0:
 		message_time -= delta
 	for fx in glyph_fx:
-		fx["t"] += delta / Engine.time_scale
+		fx["t"] += delta / maxf(Engine.time_scale, 0.01)
 	glyph_fx = glyph_fx.filter(func(fx): return fx["t"] < GLYPH_FX_TIME)
 	if wave_running and not ended and Fossils.active("effritement"):
 		crumble_timer -= delta
@@ -436,6 +460,7 @@ func _add_enemy(type_id: String, start: Vector2i, hp_mult: float, speed_mult: fl
 	e.reached_goal.connect(_on_enemy_reached_goal)
 	enemies.append(e)
 	add_child(e)
+	_meet_enemy(type_id)
 	return e
 
 
@@ -576,6 +601,15 @@ func _is_free(cell: Vector2i) -> bool:
 # --- Construction ------------------------------------------------------------
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not intros.is_empty():
+		# Fiche d'un nouvel ennemi : on la ferme (bouton, Espace, Entrée ou Échap), rien d'autre
+		var close: bool = event is InputEventKey and event.pressed and not event.echo \
+			and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE]
+		close = close or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
+			and Bestiary.button_rect().has_point(get_global_mouse_position()))
+		if close:
+			_next_intro()
+		return
 	if not summary.is_empty():
 		var go: bool = event is InputEventKey and event.pressed and event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]
 		go = go or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT \
@@ -1835,6 +1869,13 @@ func _relic_bar_slot(pos: Vector2) -> int:
 # --- Fiches d'informations (au survol) ---------------------------------------
 
 func _draw_overlay() -> void:
+	if not intros.is_empty():
+		if Run.tutorial:
+			_draw_tutorial()
+		var n := intros_total - intros.size() + 1
+		Bestiary.draw_card(overlay, intros[0], get_global_mouse_position(), "Nouvel ennemi !",
+			("%d / %d" % [n, intros_total]) if intros_total > 1 else "", "Suivant" if intros.size() > 1 else "Compris")
+		return
 	if not summary.is_empty():
 		_draw_summary()
 		return

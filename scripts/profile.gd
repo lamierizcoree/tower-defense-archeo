@@ -21,6 +21,7 @@ var difficulty_unlocked := 0  # plus haut niveau de difficulté débloqué (voir
 var difficulty := 0           # niveau choisi pour la prochaine expédition
 var tutorial_done := false   # le tutoriel a été vu (le bouton du camp n'est plus mis en avant)
 var curses_seen: Array = []   # malédictions du sanctuaire déjà déclenchées (voir data/fossils.gd)
+var enemies_seen: Array = []  # ennemis déjà rencontrés : bestiaire du carnet (voir bestiary.gd)
 var deck := {}                # deck construit au camp : identifiant de carte -> exemplaires (voir data/cards.gd)
 
 
@@ -51,6 +52,7 @@ func load_profile() -> void:
 	difficulty = clampi(int(data.get("difficulty", 0)), 0, difficulty_unlocked)
 	tutorial_done = bool(data.get("tutorial_done", false))
 	curses_seen = data.get("curses_seen", [])
+	enemies_seen = data.get("enemies_seen", []).filter(func(id): return EnemyTypes.DATA.has(id))
 	deck = {}
 	var saved_deck: Dictionary = data.get("deck", {})
 	for k in saved_deck:
@@ -77,6 +79,7 @@ func save_profile() -> void:
 		"difficulty_unlocked": difficulty_unlocked, "difficulty": difficulty,
 		"deck": deck, "tutorial_done": tutorial_done,
 		"curses_seen": curses_seen,
+		"enemies_seen": enemies_seen,
 	}, "  "))
 
 
@@ -93,6 +96,7 @@ func reset() -> void:
 	difficulty_unlocked = 0
 	difficulty = 0
 	deck = {}
+	enemies_seen = []
 	save_profile()
 
 
@@ -146,6 +150,19 @@ func mark_curse_seen(id: String) -> void:
 
 func curse_seen(id: String) -> bool:
 	return id in curses_seen
+
+
+## Première rencontre d'un ennemi : il entre dans le bestiaire. Renvoie true si c'est nouveau.
+func mark_enemy_seen(id: String) -> bool:
+	if id in enemies_seen:
+		return false
+	enemies_seen.append(id)
+	save_profile()
+	return true
+
+
+func enemy_seen(id: String) -> bool:
+	return id in enemies_seen
 
 
 func mark_tutorial_done() -> void:
