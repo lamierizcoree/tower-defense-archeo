@@ -384,6 +384,7 @@ func _add_enemy(type_id: String, start: Vector2i, hp_mult: float, speed_mult: fl
 	e.ice = ice
 	e.walls = walls
 	e.venin = Run.has_joker("venin")
+	e.miasme = Run.has_joker("miasme")
 	e.alchemy = Run.has_family("alchimistes", 3)
 	e.others = enemies
 	e.towers = towers
@@ -709,6 +710,10 @@ func _try_place_tower(cell: Vector2i, slot: int) -> void:
 	if towers.size() >= _mission_limit("max_towers"):
 		_say("Mission : %d tours au maximum" % _mission_limit("max_towers"))
 		return
+	var element := TowerTypes.element_of(id)
+	if element != "" and element_count(element) >= TowerTypes.ELEMENT_MAX:
+		_say("%d tours %s au maximum dans ce niveau" % [TowerTypes.ELEMENT_MAX, Cards.tag_name(element)], 3.0)
+		return
 	if gold < cost:
 		_say("Pas assez d'or (%d)" % cost)
 		return
@@ -721,6 +726,15 @@ func _try_place_tower(cell: Vector2i, slot: int) -> void:
 	gold -= cost
 	t.spent = cost
 	_discard_card(slot)
+
+
+## Nombre de tours d'un élément posées sur la carte (voir TowerTypes.ELEMENT_MAX).
+func element_count(element: String) -> int:
+	var n := 0
+	for t in towers.values():
+		if is_instance_valid(t) and not t.is_queued_for_deletion() and TowerTypes.element_of(t.type_id) == element:
+			n += 1
+	return n
 
 
 ## Tombeau ancien : pose la torche d'une carte de la main sur un mur sans tour.
@@ -1844,6 +1858,10 @@ func _tower_panel(id: String, t: Tower) -> Array:
 	elif t and t.tier > 1:
 		head += "  ·  niveau %d" % t.tier
 	var lines := [_line(head, 17, Color.WHITE), _line(d["desc"], 13, Color(1, 1, 1, 0.6))]
+	var element := TowerTypes.element_of(id)
+	if element != "":
+		lines.append(_line("Élément %s : %d/%d posées (toutes tours %s confondues)" % [Cards.tag_name(element),
+				element_count(element), TowerTypes.ELEMENT_MAX, Cards.tag_name(element)], 13, Color("9fd3ea")))
 	if t and t.spec != "":
 		var sd := t.spec_data(t.spec)
 		lines.append(_line("%s : %s" % [sd["name"], sd["desc"]], 13, Color("ffd54a")))
@@ -1887,6 +1905,8 @@ func _tower_panel(id: String, t: Tower) -> Array:
 				var bx: float = (t.mod_x("burn_x") * t._damage_mult() * effect if t else 1.0) * (Jokers.BRAISES_BURN if Run.has_joker("braises") else 1.0)
 				lines.append(_line("Boule de feu en ligne droite : traverse tous les ennemis"))
 				lines.append(_line("Brûlure : %s dégâts/s pendant %s s" % [_num(float(burn[0]) * bx), _num(burn[1])]))
+				if Run.has_joker("sublimation"):
+					lines.append(_line("Sublimation : +60 % contre les ralentis ou gelés", 13, Color("ffd54a")))
 				if t and t.form_val("fan", 1) > 1:
 					lines.append(_line("%d boules en éventail" % t.form_val("fan", 1), 13, Color("ffb347")))
 		"zap":
@@ -1897,6 +1917,10 @@ func _tower_panel(id: String, t: Tower) -> Array:
 				var cx: float = t.chilled_mult() if t else float(d["slowed_x"]) * (Jokers.CONDUCTION_DAMAGE if Run.has_joker("conduction") else 1.0)
 				lines.append(_line("Éclair sur %d ennemis à la fois" % n))
 				lines.append(_line("Ralentis ou gelés : dégâts x%s" % _num(cx), 13, Color("9fd3ea")))
+				if Run.has_joker("electrolyse"):
+					lines.append(_line("Électrolyse : +50 % contre les empoisonnés, poison +1 s", 13, Color("ffd54a")))
+				if Run.has_joker("plasma"):
+					lines.append(_line("Plasma : les éclairs brûlent (4 dégâts/s, 2 s)", 13, Color("ffd54a")))
 		"splash":
 			if line_mode:
 				lines.append(_line("Touche tout ce qui est sur la ligne"))
@@ -2049,6 +2073,8 @@ func _enemy_panel(e: Enemy) -> Array:
 		lines.append(_line("Ralenti (%s s)" % _num(e.slow_time), 13, Color("7fd6e8")))
 	if e.is_poisoned():
 		lines.append(_line("Empoisonné (%s s)" % _num(e.poison_time), 13, Color("8fd14f")))
+	if e.is_burning():
+		lines.append(_line("En feu (%s s)" % _num(e.burn_time), 13, Color("ff9a4a")))
 	if card_fx["speed"] < 1.0:
 		lines.append(_line("Bandelettes : -%d %% de vitesse" % roundi((1.0 - card_fx["speed"]) * 100), 13, Cards.KINDS["curse"]["color"]))
 	if card_fx["vulnerable"] > 0.0:

@@ -24,7 +24,10 @@ var slow_factor := 1.0       # 0.5 = deux fois plus lent
 var slow_time := 0.0
 var poison_dps := 0.0        # dégâts par seconde
 var poison_time := 0.0
-var venin := false           # joker « Venin glacé »
+var burn_dps := 0.0          # brûlure (Fournaise, obus incendiaires, Plasma) : comme le poison,
+var burn_time := 0.0         # mais à part, pour que les jokers duo les distinguent
+var venin := false           # joker duo « Sang corrompu » : poison x2 sur les ralentis
+var miasme := false          # joker duo « Miasme ardent » : en feu et empoisonné = brûlure et poison +50 %
 var alchemy := false         # clan Alchimistes 3 : ralenti + empoisonné = +25 % de dégâts
 var hp_mult := 1.0           # multiplicateur de PV de la vague (sans le bonus d'élite)
 var elite := false           # difficulté « Élites errants » : plus de PV, coûte 1 vie de plus
@@ -63,6 +66,7 @@ const SPRITE_SCALE := 3.0   # taille du sprite = rayon × 3
 
 var last_hit: Node = null    # dernière tour qui l'a touché (bilan de fin de niveau)
 var poison_source: Node = null
+var burn_source: Node = null
 
 
 func setup(id: String, grid_astar: AStarGrid2D, start: Vector2i, goal_cell: Vector2i, hp_mult: float, speed_mult: float) -> void:
@@ -154,13 +158,19 @@ func _update_effects(delta: float) -> void:
 		slow_time -= delta
 		if slow_time <= 0.0:
 			slow_factor = 1.0
+	var both := miasme and poison_time > 0.0 and burn_time > 0.0
+	if burn_time > 0.0:
+		burn_time -= delta
+		take_damage(burn_dps * (Jokers.MIASME_DOT if both else 1.0) * delta, burn_source)
+		if burn_time <= 0.0:
+			burn_dps = 0.0
 	if poison_time > 0.0:
 		poison_time -= delta
-		var dps := poison_dps * (2.0 if venin and slow_time > 0.0 else 1.0)
+		var dps := poison_dps * (Jokers.VENIN_POISON if venin and slow_time > 0.0 else 1.0) * (Jokers.MIASME_DOT if both else 1.0)
 		take_damage(dps * delta, poison_source)
 		if poison_time <= 0.0:
 			poison_dps = 0.0
-	elif regen > 0.0 and hp < max_hp:
+	elif burn_time <= 0.0 and regen > 0.0 and hp < max_hp:
 		hp = minf(max_hp, hp + max_hp * regen * delta)
 	heal_flash = maxf(0.0, heal_flash - delta)
 	sabotage_flash = maxf(0.0, sabotage_flash - delta)
@@ -175,11 +185,11 @@ func _update_effects(delta: float) -> void:
 				_sabotage()
 
 
-## Embaumeur : soigne les ennemis proches (pas lui-même, pas les empoisonnés).
+## Embaumeur : soigne les ennemis proches (pas lui-même, pas les empoisonnés ni ceux en feu).
 func _heal_others() -> void:
 	var healed := false
 	for e in others:
-		if e == self or not is_instance_valid(e) or e.dead or e.is_poisoned() or e.hp >= e.max_hp:
+		if e == self or not is_instance_valid(e) or e.dead or e.is_poisoned() or e.is_burning() or e.hp >= e.max_hp:
 			continue
 		if e.position.distance_to(position) <= data["heal_range"]:
 			e.hp = minf(e.max_hp, e.hp + e.max_hp * data["heal"])
@@ -260,6 +270,18 @@ func is_poisoned() -> bool:
 	return poison_time > 0.0
 
 
+## Met le feu à l'ennemi. Une nouvelle brûlure remplace l'ancienne si elle est plus forte.
+func apply_burn(dps: float, duration: float, source: Node = null) -> void:
+	if dps >= burn_dps:
+		burn_source = source
+	burn_dps = maxf(burn_dps, dps)
+	burn_time = maxf(burn_time, duration)
+
+
+func is_burning() -> bool:
+	return burn_time > 0.0
+
+
 ## Nombre de cases avant la sortie (sert aux tours à viser le plus avancé).
 func remaining_steps() -> int:
 	if flies():
@@ -272,6 +294,8 @@ func _draw() -> void:
 	var body: Color = data["color"]
 	if is_poisoned():
 		body = body.lerp(Color("6aa84f"), 0.5)
+	elif is_burning():
+		body = body.lerp(Color("ff7a2a"), 0.4)
 	var under_wall := digs() and walls.has(Grid.world_to_cell(position))
 	if under_wall:
 		body.a = 0.45  # le fouisseur est sous terre
@@ -316,6 +340,8 @@ func _draw_sprite(r: float, under_wall: bool) -> void:
 	var tint := Color.WHITE
 	if is_poisoned():
 		tint = Color(0.7, 1.0, 0.6)
+	elif is_burning():
+		tint = Color(1.0, 0.75, 0.55)
 	if under_wall:
 		tint.a = 0.45  # le fouisseur est sous terre
 	draw_set_transform(Vector2(0, -2), angle, scale)
