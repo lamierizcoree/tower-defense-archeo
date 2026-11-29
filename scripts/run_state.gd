@@ -41,6 +41,11 @@ var glyphs := 0                     # glyphes d'éveil : lâchés par les élite
 ## d'un type coûte un glyphe et fixe sa forme pour tout le reste de l'expédition : toutes les
 ## tours de ce type qui s'éveillent ensuite prennent la même forme (une vraie spécialisation).
 var awakened := {}
+## Reliques fossiles (voir data/fossils.gd) : fossiles gagnés sur les boss et pas encore posés
+## (id du biome d'origine), et autels du sanctuaire déjà occupés : id de l'autel -> id du biome.
+var fossils: Array[String] = []
+var sanctuary := {}
+var altars: Array[String] = []      # les 3 autels du sanctuaire de cette expédition (tirés au départ)
 var tutorial := false               # le tutoriel est en cours (voir data/tutorial.gd)
 var tutorial_first_run := false     # tutoriel lancé tout seul par la toute première expédition
 var _saved := {}                    # l'expédition mise de côté pendant le tutoriel
@@ -51,7 +56,7 @@ const GLYPH_LUCK_MAX := 2.0
 const GLYPH_BOSS := 1
 
 const _SAVED_KEYS := ["glyphs", "awakened", "lives", "score", "kills", "deck", "jokers", "relics", "mission", "mission_ok",
-	"difficulty", "biome_index", "boss_killed"]
+	"difficulty", "biome_index", "boss_killed", "fossils", "sanctuary"]
 
 
 func new_run() -> void:
@@ -73,6 +78,9 @@ func new_run() -> void:
 	treasure = 0
 	glyphs = 0
 	awakened.clear()
+	fossils.clear()
+	sanctuary.clear()
+	altars = Fossils.draw_altars(rng)
 	kills = 0
 	levels_cleared = 0
 	victory = false
@@ -107,6 +115,8 @@ func start_tutorial(first_run := false) -> void:
 	relics.clear()
 	glyphs = 0
 	awakened.clear()
+	fossils.clear()
+	sanctuary.clear()
 	mission = ""
 	difficulty = 0
 	biome_index = 0
@@ -315,6 +325,8 @@ func level_won() -> void:
 	score += 100 * (biome_index + 1)
 	var boss_id: String = biome()["boss"] if current_node()["type"] == "boss" and boss_killed else ""
 	new_unlocks = Profile.level_cleared(boss_id)
+	if current_node()["type"] == "boss" and not Fossils.get_fossil(biome()["id"]).is_empty():
+		fossils.append(biome()["id"])   # la relique fossile du monde, à poser au sanctuaire
 	if current_node()["type"] == "boss" and biome_index == Biomes.count() - 1:
 		victory = true
 		score += lives * 20
@@ -354,9 +366,33 @@ func upgrade_card(index: int) -> bool:
 	return true
 
 
-## Fin de l'atelier de cartes : retour à la carte, ou biome suivant après un boss.
+## Fin de l'atelier de cartes : retour à la carte. Après un boss, on passe par le sanctuaire
+## pour poser le fossile, puis on part vers le biome suivant.
 func cards_done() -> void:
 	if current_node()["type"] == "boss":
-		biome_index += 1
-		_start_biome()
+		if needs_sanctuary():
+			get_tree().change_scene_to_file("res://scenes/sanctuary.tscn")
+			return
+		next_biome()
+		return
+	get_tree().change_scene_to_file("res://scenes/map.tscn")
+
+
+## Un fossile attend d'être posé et il reste un autel libre ?
+func needs_sanctuary() -> bool:
+	return not fossils.is_empty() and sanctuary.size() < Fossils.SLOTS
+
+
+## Pose le premier fossile en attente sur l'autel (définitif). Renvoie faux si l'autel est pris.
+func place_fossil(altar_id: String) -> bool:
+	if fossils.is_empty() or sanctuary.has(altar_id) or not altar_id in altars:
+		return false
+	sanctuary[altar_id] = fossils.pop_front()
+	Profile.mark_curse_seen(altar_id)   # déclenchée une fois : plus de « ??? » aux expéditions suivantes
+	return true
+
+
+func next_biome() -> void:
+	biome_index += 1
+	_start_biome()
 	get_tree().change_scene_to_file("res://scenes/map.tscn")

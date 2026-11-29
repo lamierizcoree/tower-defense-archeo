@@ -126,6 +126,9 @@ func _draw() -> void:
 	# Pied de page : état de l'expédition
 	var footer := "Vies %d    Trésor %d    Glyphes %d    Score %d    Reliques %d/%d    Jokers (%d/%d) : %s" % [
 		Run.lives, Run.treasure, Run.glyphs, Run.score, Run.relics.size(), Relics.MAX_HELD, Run.jokers.size(), Profile.max_jokers(), _joker_names()]
+	var curses := Fossils.curse_lines()
+	if not curses.is_empty():
+		draw_string(font, Vector2(24, Grid.SCREEN.y - 74), "Malédictions : " + "  ·  ".join(curses), HORIZONTAL_ALIGNMENT_LEFT, Grid.SCREEN.x - 48, 13, Color("c8a0e8"))
 	draw_string(font, Vector2(24, Grid.SCREEN.y - 48), footer, HORIZONTAL_ALIGNMENT_LEFT, Grid.SCREEN.x - 360, 15, Color.WHITE)
 	var syn := Jokers.active_synergies(Run.jokers)
 	var hint := "Clique sur un niveau entouré pour avancer."

@@ -155,7 +155,11 @@ func _draw() -> void:
 		for id in Run.new_unlocks:
 			names.append(Relics.get_relic(id)["name"])
 		var text := "Rang %d atteint ! Nouvelle relique débloquée : %s" % [Profile.rank, ", ".join(names)]
-		draw_string(font, Vector2(0, 128), text, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 15, Color("ffd54a"))
+		draw_string(font, Vector2(0, 142 if node_type == "boss" else 128), text, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 15, Color("ffd54a"))
+	if node_type == "boss" and not Run.fossils.is_empty():
+		var f := Fossils.get_fossil(Run.fossils.back())
+		var where := "à poser au sanctuaire, après l'atelier" if Run.needs_sanctuary() else "il attend le monde du boss final"
+		draw_string(font, Vector2(0, 120), "Relique fossile obtenue : %s (%s)" % [f["name"], where], HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 14, Color("c8a0e8"))
 
 	for i in choices.size():
 		var card: Dictionary = choices[i]

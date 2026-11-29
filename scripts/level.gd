@@ -58,6 +58,7 @@ var spawn_queue: Array[String] = []
 var spawn_timer := 0.0
 var spawn_turn := 0
 var wave_running := false
+var crumble_timer := 0.0   # malédiction Murs friables (voir data/fossils.gd)
 var storm := false
 
 # Siège (mission spéciale, voir Levels.SIEGE_TIME) : un compte à rebours remplace les vagues.
@@ -135,6 +136,8 @@ func _ready() -> void:
 		Run.lives += 2
 	if Run.has_family("marchands", 2):
 		gold += Jokers.MARCHANDS_GOLD
+	if not Run.tutorial:
+		gold += Fossils.start_gold()   # contrepartie de l'Autel du Tribut
 	walls_left = start_walls()
 	_setup_deck()
 	_shift_dunes()
@@ -197,6 +200,11 @@ func _process(delta: float) -> void:
 	for fx in glyph_fx:
 		fx["t"] += delta / Engine.time_scale
 	glyph_fx = glyph_fx.filter(func(fx): return fx["t"] < GLYPH_FX_TIME)
+	if wave_running and not ended and Fossils.active("effritement"):
+		crumble_timer -= delta
+		if crumble_timer <= 0.0:
+			crumble_timer = Fossils.CRUMBLE_EVERY
+			_crumble_wall()
 	if wave_running and not ended and siege:
 		_siege_process(delta)
 	elif wave_running and not ended:
@@ -220,6 +228,7 @@ func _start_wave() -> void:
 	wave_index += 1
 	call_deferred("_update_seals")  # la tempête change la portée, donc la zone scellée
 	wave_running = true
+	crumble_timer = Fossils.CRUMBLE_EVERY
 	spawn_queue.assign(waves[wave_index]["enemies"])
 	spawn_timer = 0.0
 	if siege:
@@ -260,7 +269,7 @@ func _end_wave() -> void:
 
 ## Murs dans la réserve au début du niveau.
 func start_walls() -> int:
-	var n := Cards.BASE_WALLS
+	var n := Cards.BASE_WALLS + Fossils.start_walls()
 	if Run.has_joker("moellons"):
 		n += Jokers.MOELLONS_WALLS
 	if Run.has_joker("architecte"):
@@ -270,7 +279,7 @@ func start_walls() -> int:
 
 ## Murs ajoutés à la réserve après chaque vague (ou chaque renfort du siège).
 func wave_walls() -> int:
-	var n := Cards.WALLS_PER_WAVE
+	var n := Cards.WALLS_PER_WAVE + Fossils.wave_walls()
 	if Run.has_joker("briques"):
 		n += Jokers.BRIQUES_WALLS
 	if Difficulty.active("murs_rares"):
@@ -419,6 +428,10 @@ func _add_enemy(type_id: String, start: Vector2i, hp_mult: float, speed_mult: fl
 	e.phase_changed.connect(_on_boss_phase)
 	if Difficulty.active("regen"):
 		e.regen = Difficulty.REGEN
+	if Fossils.active("carapace"):
+		e.shield = Fossils.SHIELD_BOSS if e.is_boss() else Fossils.SHIELD
+	e.revenant = Fossils.active("revenants") and not e.is_boss() and not e.data.has("splits") \
+		and Run.rng.randf() < Fossils.REVENANT_SHARE
 	e.died.connect(_on_enemy_died)
 	e.reached_goal.connect(_on_enemy_reached_goal)
 	enemies.append(e)
@@ -432,7 +445,7 @@ func _on_enemy_died(e: Enemy) -> void:
 		reward = maxi(1, reward - 1)
 	if (e.elite or e.is_boss()) and Run.has_duo("chasseur"):
 		reward += Jokers.CHASSEUR_GOLD
-	earn(reward + (2 if Run.has_joker("prime") else 0))
+	earn(reward + (2 if Run.has_joker("prime") else 0) + Fossils.kill_gold())
 	Run.score += e.data["score"] * (3 if e.elite else 1)
 	Run.kills += 1
 	level_kills += 1
@@ -445,6 +458,11 @@ func _on_enemy_died(e: Enemy) -> void:
 	_drop_glyph(e, where)
 	_remove_enemy(e)
 	_split(e, where)
+	if e.revenant:
+		# Revenants : il se relève là où il est tombé, une seule fois
+		var back := _add_enemy(e.type_id, e.next_cell, e.hp_mult * Fossils.REVENANT_HP, e.speed / e.data["speed"])
+		back.revenant = false
+		back.risen = true
 	if was_poisoned and e.poison_source is Tower and is_instance_valid(e.poison_source):
 		e.poison_source.spread_plague(where)
 	if was_poisoned and Run.has_joker("fiole"):
@@ -708,6 +726,10 @@ func _try_place_wall(cell: Vector2i) -> void:
 		_say("Un ennemi est sur cette case")
 		return
 
+	if Fossils.active("sol_instable") and _wall_run(cell) > Fossils.LINE_MAX:
+		_say("Sol instable : pas plus de %d murs alignés" % Fossils.LINE_MAX, 3.0)
+		return
+
 	# On essaie le mur, et on l'annule s'il bloque complètement le passage.
 	astar.set_point_solid(cell, true)
 	if not _every_path_open():
@@ -718,6 +740,44 @@ func _try_place_wall(cell: Vector2i) -> void:
 	walls[cell] = true  # les fouisseurs l'ignorent : pour eux, un mur compte comme du sable
 	walls_left -= 1
 	_on_grid_changed()
+
+
+## Sol instable : plus longue file de murs alignés (ligne, colonne ou diagonale) qu'on obtiendrait
+## en posant un mur sur cette case.
+func _wall_run(cell: Vector2i) -> int:
+	var best := 1
+	for dir in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, -1)]:
+		var n := 1
+		for sgn in [1, -1]:
+			var c: Vector2i = cell + dir * sgn
+			while walls.has(c):
+				n += 1
+				c += dir * sgn
+		best = maxi(best, n)
+	return best
+
+
+## Pierres jalouses : une tour du même type est-elle voisine de cette case ?
+func _jealous_neighbor(cell: Vector2i, type_id: String) -> bool:
+	for dx in [-1, 0, 1]:
+		for dy in [-1, 0, 1]:
+			var t = towers.get(cell + Vector2i(dx, dy))
+			if (dx != 0 or dy != 0) and t != null and is_instance_valid(t) and t.type_id == type_id:
+				return true
+	return false
+
+
+## Murs friables : un mur sans tour ni torche s'effondre et revient dans la réserve.
+func _crumble_wall() -> void:
+	var free := []
+	for c in walls:
+		if not towers.has(c) and not (lighting and lighting.torches.has(c)):
+			free.append(c)
+	if free.is_empty():
+		return
+	var cell: Vector2i = free[Run.rng.randi_range(0, free.size() - 1)]
+	_remove_at(cell)
+	_say("Murs friables : un mur s'est effondré !", 2.5)
 
 
 ## Pose la tour d'une carte de la main sur un mur.
@@ -740,6 +800,9 @@ func _try_place_tower(cell: Vector2i, slot: int) -> void:
 	var element := TowerTypes.element_of(id)
 	if element != "" and element_count(element) >= TowerTypes.ELEMENT_MAX:
 		_say("%d tours %s au maximum dans ce niveau" % [TowerTypes.ELEMENT_MAX, Cards.tag_name(element)], 3.0)
+		return
+	if Fossils.active("jalousie") and _jealous_neighbor(cell, id):
+		_say("Pierres jalouses : deux tours %s ne peuvent pas être voisines" % TowerTypes.get_type(id)["name"], 3.0)
 		return
 	if gold < cost:
 		_say("Pas assez d'or (%d)" % cost)
@@ -1136,6 +1199,8 @@ func card_cost(deck_index: int) -> int:
 				cost *= 0.75
 			if Run.has_joker("architecte"):
 				cost *= Jokers.ARCHITECTE_TOWER
+			if Fossils.active("tribut"):
+				cost += Fossils.TRIBUTE * towers.size()
 	return int(ceil(cost))
 
 
@@ -1242,7 +1307,7 @@ func _check_traps() -> void:
 		tr["hit"][key] = true
 		var c := Cards.get_card(tr["id"])
 		if c.has("damage"):
-			e.take_damage(float(c["damage"][tr["lvl"]]) * Profile.damage_mult())
+			e.take_damage(float(c["damage"][tr["lvl"]]) * Profile.damage_mult() * Fossils.damage_mult())
 		if c.has("slow"):
 			e.apply_slow(float(c["slow"]), float(c["slow_time"][tr["lvl"]]))
 
@@ -2064,6 +2129,8 @@ func _wave_panel(index: int) -> Array:
 			lines.append(_line("    puis %d × %s : PV %d  ·  vitesse %s cases/s" % [d["split_count"], c["plural"], roundi(c["hp"] * hp_mult), _num(c_speed)], 13, c["color"]))
 	if not ice.is_empty():
 		lines.append(_line("Sur la glace, tous les ennemis vont 2 fois plus vite", 13, Color("9fd3ea")))
+	for c in Fossils.curse_lines():
+		lines.append(_line("Malédiction : " + c, 13, Color("c8a0e8")))
 	if Run.difficulty > 0:
 		lines.append(_line("%s : %d règle%s active%s (voir le camp de base)" % [Difficulty.name_of(Run.difficulty), Run.difficulty, "s" if Run.difficulty > 1 else "", "s" if Run.difficulty > 1 else ""], 13, Color("ff8a5c")))
 	return lines
@@ -2078,6 +2145,12 @@ func _enemy_panel(e: Enemy) -> Array:
 	lines.append(_line("PV %d / %d" % [ceili(e.hp), roundi(e.max_hp)]))
 	lines.append(_line("Vitesse %s cases/s  ·  -%d vie%s" % [_num(e.speed / Grid.CELL), e.lives_cost(), "s" if e.lives_cost() > 1 else ""]))
 	lines.append(_line(d["ability"], 13, Color(1, 1, 1, 0.6)))
+	if e.shield > 0:
+		lines.append(_line("Carapace : ignore encore %d coup%s" % [e.shield, "s" if e.shield > 1 else ""], 13, Color("b8aa90")))
+	if e.revenant:
+		lines.append(_line("Revenant : se relèvera une fois à sa mort", 13, Color("c8a0e8")))
+	elif e.risen:
+		lines.append(_line("Revenu d'entre les morts", 13, Color("c8a0e8")))
 	if e.slow_time > 0.0:
 		lines.append(_line("Ralenti (%s s)" % _num(e.slow_time), 13, Color("7fd6e8")))
 	if e.is_poisoned():

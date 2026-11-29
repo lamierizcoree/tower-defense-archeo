@@ -18,6 +18,7 @@ var alloc := {}               # catégorie d'amélioration -> points
 var difficulty_unlocked := 0  # plus haut niveau de difficulté débloqué (voir data/difficulty.gd)
 var difficulty := 0           # niveau choisi pour la prochaine expédition
 var tutorial_done := false   # le tutoriel a été vu (le bouton du camp n'est plus mis en avant)
+var curses_seen: Array = []   # malédictions du sanctuaire déjà déclenchées (voir data/fossils.gd)
 var deck := {}                # deck construit au camp : identifiant de carte -> exemplaires (voir data/cards.gd)
 
 
@@ -45,6 +46,7 @@ func load_profile() -> void:
 	difficulty_unlocked = clampi(int(data.get("difficulty_unlocked", 0)), 0, Difficulty.MAX)
 	difficulty = clampi(int(data.get("difficulty", 0)), 0, difficulty_unlocked)
 	tutorial_done = bool(data.get("tutorial_done", false))
+	curses_seen = data.get("curses_seen", [])
 	deck = {}
 	var saved_deck: Dictionary = data.get("deck", {})
 	for k in saved_deck:
@@ -69,6 +71,7 @@ func save_profile() -> void:
 		"runs": runs, "victories": victories, "bosses": bosses, "alloc": alloc,
 		"difficulty_unlocked": difficulty_unlocked, "difficulty": difficulty,
 		"deck": deck, "tutorial_done": tutorial_done,
+		"curses_seen": curses_seen,
 	}, "  "))
 
 
@@ -106,6 +109,17 @@ func level_cleared(boss_id := "") -> Array[String]:
 		if need > before and need <= rank:
 			unlocked.append(id)
 	return unlocked
+
+
+## Une malédiction du sanctuaire vient d'être déclenchée : elle ne sera plus cachée.
+func mark_curse_seen(id: String) -> void:
+	if not id in curses_seen:
+		curses_seen.append(id)
+		save_profile()
+
+
+func curse_seen(id: String) -> bool:
+	return id in curses_seen
 
 
 func mark_tutorial_done() -> void:

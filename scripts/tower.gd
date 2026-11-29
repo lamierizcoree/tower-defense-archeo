@@ -171,7 +171,7 @@ func range_px() -> float:
 		r *= 1.0 + Jokers.BATISSEURS_RANGE
 	if Run.has_duo("forteresse") and level.blocked_neighbors(cell) >= 3:
 		r *= Jokers.FORTERESSE_RANGE
-	return r
+	return r * Fossils.range_mult()
 
 
 ## Bonus de cadence que ce Totem donne à ses voisins.
@@ -256,7 +256,7 @@ func pack_bonus() -> float:
 
 func _damage() -> float:
 	var dmg: float = data["damage"]
-	dmg *= (1.0 + relic_bonus("damage")) * float(legendary("damage_x", 1.0)) * Profile.damage_mult()
+	dmg *= (1.0 + relic_bonus("damage")) * float(legendary("damage_x", 1.0)) * Profile.damage_mult() * Fossils.damage_mult()
 	dmg *= tier_power() * mod_x("damage_x") * (1.0 + rage_bonus())
 	dmg *= 1.0 + level.card_damage_bonus()  # cartes de bonus (Pierre à aiguiser)
 	if Run.has_joker("cul_de_sac") and level.blocked_neighbors(cell) >= 3:
@@ -270,7 +270,7 @@ func _damage() -> float:
 
 ## Multiplicateur de dégâts des reliques (utilisé pour le poison).
 func _damage_mult() -> float:
-	return (1.0 + relic_bonus("damage")) * float(legendary("damage_x", 1.0)) * Profile.damage_mult() * (1.0 + level.card_damage_bonus()) \
+	return (1.0 + relic_bonus("damage")) * float(legendary("damage_x", 1.0)) * Profile.damage_mult() * Fossils.damage_mult() * (1.0 + level.card_damage_bonus()) \
 		* (Jokers.DERNIER_CARRE_DAMAGE if Run.has_joker("dernier_carre") else 1.0)
 
 
