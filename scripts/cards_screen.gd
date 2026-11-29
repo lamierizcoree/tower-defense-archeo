@@ -53,13 +53,16 @@ func _stall_blocked(item: Dictionary) -> String:
 		return "Pas assez de trésor"
 	if item["kind"] == "relic" and Run.relics.size() >= Relics.MAX_HELD:
 		return "Inventaire de reliques plein"
+	if item["kind"] == "joker" and Run.jokers_sealed():
+		return "Jokers scellés"
 	if item["kind"] == "joker" and Run.jokers.size() >= Profile.max_jokers():
 		return "Main de jokers pleine"
 	return ""
 
 
 func _can_upgrade(i: int) -> bool:
-	return i >= 0 and i < Run.deck.size() and upgrades_left > 0 and Run.deck[i]["lvl"] < Cards.MAX_LEVEL
+	return i >= 0 and i < Run.deck.size() and upgrades_left > 0 and Run.deck[i]["lvl"] < Cards.MAX_LEVEL \
+		and not Run.has_joker("plans")
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -83,7 +86,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			chosen = i
 			return
 	for i in Run.relics.size():
-		if _relic_rect(i).has_point(p):
+		if _relic_rect(i).has_point(p) and not Run.has_joker("plans"):
 			var name: String = Relics.get_relic(Run.relics[i])["name"]
 			Run.relics.remove_at(i)
 			upgrades_left += Cards.RELIC_ENGRAVE
@@ -102,7 +105,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				Run.relics.append(item["id"])
 				message = "%s rejoint ton sac." % Relics.get_relic(item["id"])["name"]
 			else:
-				Run.jokers.append(item["id"])
+				Run.add_joker(item["id"])
 				message = "Nouveau joker : %s." % Jokers.get_joker(item["id"])["name"]
 			return
 
@@ -114,6 +117,8 @@ func _draw() -> void:
 	draw_rect(Screen.visible_rect(), Color("241e1a"))
 	draw_string(font, Vector2(0, 46), "Atelier de cartes", HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 30, Color("ffe066"))
 	var sub := "Améliorations à faire : %d  ·  chaque carte s'améliore 2 fois au plus, pour toute l'expédition" % upgrades_left
+	if Run.has_joker("plans"):
+		sub = "Plans du maître : tout ton deck est au niveau maximum, l'atelier n'améliore plus rien"
 	draw_string(font, Vector2(0, 76), sub, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 15, Color.WHITE if upgrades_left > 0 else Color(1, 1, 1, 0.55))
 	draw_string(font, Vector2(0, 98), "Ton deck (%d cartes)  ·  Trésor %d" % [Run.deck.size(), Run.treasure], HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 13, Color(1, 1, 1, 0.55))
 
@@ -142,12 +147,15 @@ func _draw() -> void:
 		draw_string(font, Vector2(0, 516), message, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 14, Color("ffe066"))
 
 	# Graver une relique
-	draw_string(font, Vector2(0, 532), "Graver une relique : clique dessus pour la détruire et gagner une amélioration de plus" if not Run.relics.is_empty() else "Pas de relique à graver", HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 12, Color(1, 1, 1, 0.55))
+	var engrave := "Graver une relique : clique dessus pour la détruire et gagner une amélioration de plus" if not Run.relics.is_empty() else "Pas de relique à graver"
+	if Run.has_joker("plans"):
+		engrave = "Plans du maître : plus besoin de graver de relique"
+	draw_string(font, Vector2(0, 532), engrave, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 12, Color(1, 1, 1, 0.55))
 	for i in Run.relics.size():
 		var r := _relic_rect(i)
 		var rel := Relics.get_relic(Run.relics[i])
 		var color: Color = Relics.RARITY_COLORS[rel["rarity"]]
-		var hot := r.has_point(mouse)
+		var hot := r.has_point(mouse) and not Run.has_joker("plans")
 		draw_rect(r, Color(1, 1, 1, 0.14 if hot else 0.05))
 		draw_rect(r, Color("ff6b5a") if hot else Color(color, 0.6), false, 2.0 if hot else 1.0)
 		draw_circle(r.position + Vector2(10, 20), 5.0, color)
@@ -171,7 +179,7 @@ func _draw() -> void:
 		else:
 			var j := Jokers.get_joker(item["id"])
 			title = "Joker : " + j["name"]
-			desc = j["desc"]
+			desc = Jokers.short_desc(item["id"])
 			color = Jokers.color_of(item["id"])
 			if hot and not item["sold"]:
 				tip = item["id"]
@@ -181,6 +189,6 @@ func _draw() -> void:
 		draw_string(font, r.position + Vector2(10, 20), title, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 90, 13, Color(1, 1, 1, alpha))
 		draw_string(font, r.position + Vector2(r.size.x - 84, 20), "VENDU" if item["sold"] else "%d trésor" % item["price"], HORIZONTAL_ALIGNMENT_RIGHT, 76, 13, Color("ffe066") if ok else Color(1, 0.5, 0.4, alpha))
 		draw_multiline_string(font, r.position + Vector2(10, 38), desc, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 20, 11, 2, Color(1, 1, 1, 0.7 * alpha))
-	UI.button(self, CONTINUE, "Continuer" if upgrades_left == 0 else "Continuer sans améliorer", CONTINUE.has_point(mouse), true, 14 if upgrades_left == 0 else 12)
+	UI.button(self, CONTINUE, "Continuer" if upgrades_left == 0 or Run.has_joker("plans") else "Continuer sans améliorer", CONTINUE.has_point(mouse), true, 14 if upgrades_left == 0 else 12)
 	if tip != "":
 		UI.joker_tip(self, tip, mouse, Run.jokers)

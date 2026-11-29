@@ -262,12 +262,15 @@ func _damage() -> float:
 		dmg *= 2.0
 	if Run.has_family("batisseurs", 3):
 		dmg *= 1.0 + Jokers.BATISSEURS_WALL_DAMAGE * level.blocked_neighbors(cell)
+	if Run.has_joker("dernier_carre"):
+		dmg *= Jokers.DERNIER_CARRE_DAMAGE
 	return dmg
 
 
 ## Multiplicateur de dégâts des reliques (utilisé pour le poison).
 func _damage_mult() -> float:
-	return (1.0 + relic_bonus("damage")) * float(legendary("damage_x", 1.0)) * Profile.damage_mult() * (1.0 + level.card_damage_bonus())
+	return (1.0 + relic_bonus("damage")) * float(legendary("damage_x", 1.0)) * Profile.damage_mult() * (1.0 + level.card_damage_bonus()) \
+		* (Jokers.DERNIER_CARRE_DAMAGE if Run.has_joker("dernier_carre") else 1.0)
 
 
 func _poison_dps() -> float:

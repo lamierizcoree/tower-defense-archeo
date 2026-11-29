@@ -7,6 +7,7 @@ extends Node2D
 
 const CARD_SIZE := Vector2(260, 300)
 const SKIP_LIVES := 3
+const SKIP_TREASURE := 20   # avec Dernier carré, passer donne du trésor au lieu des vies
 
 const RELIC_CHANCE := 0.35   # chance qu'une carte normale soit une relique
 
@@ -24,6 +25,8 @@ func _ready() -> void:
 	var max_rarity := "rare" if node_type == "boss" and not Run.boss_killed else "legendaire"
 	var rare_jokers: int = {"combat": 0, "elite": 1, "boss": 2, "fouille": 0, "siege": 0}[node_type]
 	var jokers := Jokers.draw_choices(Run.rng, Run.jokers, rare_jokers, Profile.luck())
+	if Run.jokers_sealed():
+		jokers.clear()   # jokers scellés : il n'y a plus que des reliques à choisir
 	var relics_offered := []
 	for i in 3:
 		var relic := ""
@@ -40,7 +43,13 @@ func _ready() -> void:
 		elif not jokers.is_empty():
 			choices.append({"kind": "joker", "id": jokers.pop_front()})
 		elif relic_room:
-			choices.append({"kind": "relic", "id": Relics.draw(Run.rng, "commun", Profile.luck(), Profile.is_relic_unlocked, max_rarity)})
+			relic = Relics.draw(Run.rng, "commun", Profile.luck(), Profile.is_relic_unlocked, max_rarity)
+			for t in 10:   # pas deux fois la même relique
+				if not relic in relics_offered:
+					break
+				relic = Relics.draw(Run.rng, "commun", Profile.luck(), Profile.is_relic_unlocked, max_rarity)
+			relics_offered.append(relic)
+			choices.append({"kind": "relic", "id": relic})
 
 
 func _card_rect(i: int) -> Rect2:
@@ -84,8 +93,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if pending != "":
 		for i in Run.jokers.size():
-			if _held_rect(i).has_point(p):
-				Run.jokers[i] = pending
+			if _held_rect(i).has_point(p) and Run.can_remove_joker(i):
+				Run.add_joker(pending, i)
 				Run.reward_done()
 				return
 		if _skip_rect().has_point(p):
@@ -103,13 +112,16 @@ func _unhandled_input(event: InputEvent) -> void:
 				_take(choices[i]["id"])
 			return
 	if _skip_rect().has_point(p):
-		Run.lives += SKIP_LIVES
+		if Run.has_joker("dernier_carre"):
+			Run.treasure += SKIP_TREASURE   # les vies ne remontent plus : du trésor à la place
+		else:
+			Run.lives += SKIP_LIVES
 		Run.reward_done()
 
 
 func _take(id: String) -> void:
 	if Run.jokers.size() < Profile.max_jokers():
-		Run.jokers.append(id)
+		Run.add_joker(id)
 		Run.reward_done()
 	else:
 		pending = id
@@ -172,6 +184,8 @@ func _draw() -> void:
 				bg = Color("3a2f45")
 			kind_label = "JOKER · " + Jokers.RARITY_NAMES[j["rarity"]].to_upper()
 			desc = j["desc"]
+			if Jokers.is_pact(card["id"]):
+				desc = Jokers.short_desc(card["id"]) + "\n\nPACTE : définitif jusqu'à la fin de l'expédition."
 			var partner := Jokers.partner_of(card["id"])
 			if partner != "":
 				desc += "\nDuo avec %s." % Jokers.get_joker(partner)["name"]
@@ -203,13 +217,17 @@ func _draw() -> void:
 
 	var skip := _skip_rect()
 	draw_rect(skip, Color(1, 1, 1, 0.15 if skip.has_point(mouse) else 0.07))
-	var skip_text := "Annuler" if (pending != "" or pending_relic != "") else "Passer : +%d vies" % SKIP_LIVES
+	var skip_text := "Passer : +%d vies" % SKIP_LIVES
+	if Run.has_joker("dernier_carre"):
+		skip_text = "Passer : +%d trésor" % SKIP_TREASURE
+	if pending != "" or pending_relic != "":
+		skip_text = "Annuler"
 	draw_string(font, skip.position + Vector2(0, 23), skip_text, HORIZONTAL_ALIGNMENT_CENTER, skip.size.x, 16, Color.WHITE)
 
 	# Jokers déjà en main
 	for i in Profile.max_jokers():
 		var r := _held_rect(i)
-		var hot := pending != "" and r.has_point(mouse) and i < Run.jokers.size()
+		var hot := pending != "" and r.has_point(mouse) and Run.can_remove_joker(i)
 		draw_rect(r, Color(1, 1, 1, 0.12 if hot else 0.05))
 		draw_rect(r, Color("ff6b5a") if hot else Color(1, 1, 1, 0.2), false, 2.0)
 		if i < Run.jokers.size():
@@ -223,6 +241,8 @@ func _draw() -> void:
 			draw_string(font, r.position + Vector2(0, 38), "vide", HORIZONTAL_ALIGNMENT_CENTER, r.size.x, 13, Color(1, 1, 1, 0.3))
 	var syn := Jokers.active_synergies(Run.jokers)
 	var held_txt := "Tes jokers (%d/%d)" % [Run.jokers.size(), Profile.max_jokers()]
+	if Run.jokers_sealed():
+		held_txt += "  ·  scellés jusqu'à la fin de l'expédition"
 	if not syn.is_empty():
 		held_txt += "  ·  Synergies : " + ", ".join(syn) + "  (survole pour le détail)"
 	draw_string(font, Vector2(0, 612), held_txt, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 13, Color(1, 1, 1, 0.5) if syn.is_empty() else Color("ffcf9f"))

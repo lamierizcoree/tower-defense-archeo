@@ -200,6 +200,17 @@ Comme les reliques, les jokers ont 4 raretés. À chaque carte joker, les chance
 | Légendaire | Trésor maudit | Or gagné pendant les vagues x2, mais ennemis +25 % de PV |
 | Légendaire | Architecte fou | 10 murs de plus au début de chaque niveau, mais cartes de tour 50 % plus chères |
 
+#### Les légendaires à pacte
+
+Quatre légendaires changent complètement la suite de l'expédition, contre une contrainte **définitive** : un joker à pacte ne peut plus être retiré, remplacé ni perdu dans un événement, jusqu'à la fin de l'expédition.
+
+| Joker | Le revirement | La contrepartie |
+|---|---|---|
+| Pacte d'airain ($) | Les reliques, actuelles et futures, sont indestructibles : elles reviennent dans le sac à la fin de chaque niveau, et aucun événement ne peut les prendre (les événements qui volent des reliques ne sortent plus) | Les jokers sont scellés : plus aucun ajout, retrait ni échange. Les récompenses ne proposent plus que des reliques, un joker gagné est revendu 30 trésor |
+| Dernier carré (♜) | Toutes les tours font +50 % de dégâts | Les vies tombent à 3 et ne remontent plus jamais (repos, trousse de soins et « Passer » ne soignent plus ; Passer donne 20 trésor) |
+| Plans du maître (■) | Toutes les cartes du deck passent tout de suite au niveau maximum, même les Torches du tombeau | L'atelier n'améliore plus rien (ni gravure) et on pioche 1 carte de moins après chaque vague |
+| L'Ermite (⚗) | Compte comme 3 jokers de chaque clan : les 4 bonus de palier 3 sont actifs | Tous les autres jokers partent, et la main est scellée comme avec le Pacte d'airain |
+
 ### Les synergies de jokers
 
 Chaque joker appartient à un **clan**. Avoir 2 puis 3 jokers d'un même clan donne un bonus en plus. Certaines paires forment un **duo** avec un effet à part. Les cartes de récompense indiquent ce qu'un joker activerait, et le carnet a un onglet « Synergies ».

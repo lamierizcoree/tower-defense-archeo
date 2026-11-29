@@ -250,7 +250,7 @@ func _end_wave() -> void:
 	earn(WAVE_BONUS)
 	_tick_cards()
 	_shift_dunes()
-	var drawn := _draw_cards(Cards.DRAW_PER_WAVE)
+	var drawn := _draw_cards(Cards.DRAW_PER_WAVE - (Jokers.PLANS_DRAW if Run.has_joker("plans") else 0))
 	_say("Vague terminée ! +%d or, %d carte%s piochée%s" % [WAVE_BONUS, drawn, "s" if drawn > 1 else "", "s" if drawn > 1 else ""])
 
 
@@ -262,7 +262,7 @@ func _level_cleared() -> void:
 	if Run.mission != "":
 		Run.mission_ok = _mission_ok()
 	var msg := "Niveau réussi ! +%d trésor" % kept
-	if leaks == 0 and Run.has_family("strateges", 3):
+	if leaks == 0 and Run.has_family("strateges", 3) and not Run.has_joker("dernier_carre"):
 		Run.lives += Jokers.STRATEGES_LIVES
 		msg += "  ·  Stratèges : +%d vies" % Jokers.STRATEGES_LIVES
 	if Run.mission != "":
@@ -1401,7 +1401,7 @@ func _try_socket(cell: Vector2i, index: int) -> void:
 	selected_relic = -1
 	if t.is_line():
 		t.line_dir = _best_line_dir(t)
-	_say("%s posée (jetable)" % Relics.get_relic(id)["name"], 3.0)
+	_say("%s posée%s" % [Relics.get_relic(id)["name"], " (Pacte d'airain : elle reviendra)" if Run.relics_indestructible() else " (jetable)"], 3.0)
 
 
 ## Choisit la direction où la ligne de tir couvre le plus de cases du chemin.
@@ -1957,10 +1957,14 @@ func _relic_panel(index: int) -> Array:
 	if current != "":
 		lines.append(_line(current))
 	var owner := relic_owner(index)
+	var pact := Run.relics_indestructible()
 	if owner:
-		lines.append(_line("Engagée sur : %s. Consommée à la fin du niveau." % owner.data["name"], 13, Color(1, 1, 1, 0.6)))
+		lines.append(_line("Engagée sur : %s. %s" % [owner.data["name"], "Revient au sac à la fin du niveau." if pact else "Consommée à la fin du niveau."], 13, Color(1, 1, 1, 0.6)))
 	elif index in used_relics:
-		lines.append(_line("Déjà utilisée : consommée à la fin du niveau.", 13, Color(1, 1, 1, 0.6)))
+		lines.append(_line("Déjà utilisée : %s" % ("revient au sac à la fin du niveau." if pact else "consommée à la fin du niveau."), 13, Color(1, 1, 1, 0.6)))
+	elif pact:
+		lines.append(_line("Indestructible (Pacte d'airain) : posée sur une tour,", 13, Color("ffe066")))
+		lines.append(_line("elle revient au sac après le niveau. Clique, puis sur une tour.", 13, Color("ffe066")))
 	else:
 		lines.append(_line("Jetable : posée sur une tour, elle sert pour ce niveau", 13, Color("ffe066")))
 		lines.append(_line("puis disparaît. Clique, puis clique sur une tour.", 13, Color("ffe066")))
@@ -2147,6 +2151,8 @@ func _draw_tutorial() -> void:
 ## Reliques jetables : celles qui ont servi dans ce niveau disparaissent de l'inventaire.
 func _consume_relics() -> void:
 	var gone := used_relics.duplicate()
+	if Run.relics_indestructible():
+		gone.clear()   # Pacte d'airain : les reliques reviennent toutes dans le sac
 	gone.sort()
 	gone.reverse()  # la plus loin d'abord pour garder les bons index
 	for i in gone:
@@ -2251,7 +2257,7 @@ func _draw_summary() -> void:
 	if siege:
 		notes.append("Mission spéciale : %s tenues, %d cartes livrées, relique rare garantie" % [_clock(Levels.SIEGE_TIME), summary["siege_cards"]])
 	if not summary["relics_used"].is_empty():
-		notes.append("Reliques consommées : " + ", ".join(summary["relics_used"]))
+		notes.append(("Reliques utilisées (Pacte d'airain : gardées) : " if Run.relics_indestructible() else "Reliques consommées : ") + ", ".join(summary["relics_used"]))
 	if summary["glyphs"] > 0:
 		notes.append("Glyphes d'éveil ramassés : %d (tu en as %d)" % [summary["glyphs"], Run.glyphs])
 	if not summary["synergies"].is_empty():

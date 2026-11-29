@@ -43,8 +43,12 @@ func _blocked(item: Dictionary) -> String:
 		return "Pas assez de trésor"
 	if item["kind"] == "relic" and Run.relics.size() >= Relics.MAX_HELD:
 		return "Inventaire plein"
+	if item["kind"] == "joker" and Run.jokers_sealed():
+		return "Jokers scellés"
 	if item["kind"] == "joker" and Run.jokers.size() >= Profile.max_jokers():
 		return "Main de jokers pleine"
+	if item["kind"] == "lives" and Run.has_joker("dernier_carre"):
+		return "Dernier carré : tes vies ne remontent plus"
 	return ""
 
 
@@ -69,7 +73,7 @@ func _unhandled_input(event: InputEvent) -> void:
 					Run.relics.append(item["id"])
 					message = "%s rejoint ton sac." % Relics.get_relic(item["id"])["name"]
 				"joker":
-					Run.jokers.append(item["id"])
+					Run.add_joker(item["id"])
 					message = "Nouveau joker : %s." % Jokers.get_joker(item["id"])["name"]
 				"lives":
 					Run.lives += LIVES_AMOUNT
@@ -104,7 +108,7 @@ func _draw() -> void:
 				title_txt = j["name"]
 				color = Jokers.color_of(item["id"])
 				label = "JOKER %s\n" % Jokers.FAMILIES[j["family"]]["symbol"] + Jokers.RARITY_NAMES[j["rarity"]].to_upper()
-				desc = j["desc"]
+				desc = Jokers.short_desc(item["id"])
 				var unlock := Jokers.would_unlock(Run.jokers, item["id"])
 				if unlock != "" and not item["sold"]:
 					desc += "\n\nActive : " + unlock

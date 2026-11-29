@@ -10,7 +10,9 @@ var result := ""        # texte du résultat, une fois le choix fait
 
 
 func _ready() -> void:
-	event_id = Events.random_id(Run.rng, not Run.relics.is_empty(), not Run.jokers.is_empty())
+	# reliques indestructibles ou jokers scellés : les événements qui les visent ne sortent plus
+	event_id = Events.random_id(Run.rng, not Run.relics.is_empty() and not Run.relics_indestructible(),
+		not Run.removable_jokers().is_empty())
 	event = Events.get_event(event_id)
 
 
@@ -50,7 +52,9 @@ func _apply(effect: Dictionary) -> String:
 		return _apply(_pick_outcome(effect["outcomes"]))
 	var parts := [effect.get("text", "")]
 	# les pertes d'abord : une relique gagnée dans le même choix est gardée
-	if effect.has("lose_relics"):
+	if effect.has("lose_relics") and Run.relics_indestructible() and not Run.relics.is_empty():
+		parts.append("Le Pacte d'airain protège tes reliques : rien ne t'est pris.")
+	elif effect.has("lose_relics"):
 		var lost := _lose_relics(effect["lose_relics"])
 		if lost.is_empty():
 			parts.append("Tu n'avais aucune relique à perdre.")
@@ -60,16 +64,24 @@ func _apply(effect: Dictionary) -> String:
 				var gain := int(effect["treasure_per_relic"]) * lost.size()
 				Run.treasure += gain
 				parts.append("%+d trésor" % gain)
-	if effect.has("lose_joker"):
+	if (effect.has("lose_joker") or effect.has("upgrade_joker")) and Run.jokers_sealed():
+		parts.append("Tes jokers sont scellés : aucun ne bouge.")
+	elif (effect.has("lose_joker") or effect.has("upgrade_joker")) and Run.removable_jokers().is_empty() and not Run.jokers.is_empty():
+		parts.append("Tes pactes tiennent bon : aucun joker ne bouge.")
+	elif effect.has("lose_joker"):
 		var lost := _lose_jokers(int(effect["lose_joker"]))
 		parts.append("Joker perdu : " + ", ".join(lost) if not lost.is_empty() else "Tu n'avais aucun joker à perdre.")
-	if effect.has("upgrade_joker"):
+	elif effect.has("upgrade_joker"):
 		parts.append(_upgrade_joker())
 	if effect.has("reroll_relics"):
 		parts.append(_reroll_relics())
 	if effect.has("lives"):
+		var before := Run.lives
 		Run.lives = maxi(1, Run.lives + int(effect["lives"]))  # un événement ne peut pas tuer
-		parts.append("%+d vies" % int(effect["lives"]))
+		if Run.lives == before and int(effect["lives"]) > 0:
+			parts.append("Dernier carré : tes vies ne remontent pas.")
+		else:
+			parts.append("%+d vies" % (Run.lives - before))
 	if effect.has("treasure"):
 		Run.treasure += int(effect["treasure"])
 		parts.append("%+d trésor" % int(effect["treasure"]))
@@ -117,21 +129,25 @@ func _lose_relics(count) -> Array[String]:
 ## Retire des jokers au hasard et renvoie leurs noms.
 func _lose_jokers(count: int) -> Array[String]:
 	var names: Array[String] = []
-	for i in mini(count, Run.jokers.size()):
-		var index := Run.rng.randi_range(0, Run.jokers.size() - 1)
+	for i in count:
+		var free := Run.removable_jokers()   # un joker à pacte ne part jamais
+		if free.is_empty():
+			break
+		var index: int = free[Run.rng.randi_range(0, free.size() - 1)]
 		names.append(Jokers.get_joker(Run.jokers[index])["name"])
-		Run.jokers.remove_at(index)
+		Run.remove_joker(index)
 	return names
 
 
 ## Remplace un joker au hasard par un joker d'une rareté au-dessus (un légendaire reste légendaire).
 func _upgrade_joker() -> String:
-	if Run.jokers.is_empty():
+	var free := Run.removable_jokers()
+	if free.is_empty():
 		return "Tu n'avais aucun joker à échanger."
-	var index := Run.rng.randi_range(0, Run.jokers.size() - 1)
+	var index: int = free[Run.rng.randi_range(0, free.size() - 1)]
 	var old: String = Run.jokers[index]
 	var rank := mini(Jokers.RARITIES.find(Jokers.rarity_of(old)) + 1, Jokers.RARITIES.size() - 1)
-	Run.jokers.remove_at(index)
+	Run.remove_joker(index)
 	var gained := Run.gain_joker(Jokers.RARITIES[rank])
 	var new_id: String = Run.jokers[-1] if not Run.jokers.is_empty() else ""
 	if new_id != "" and Jokers.get_joker(new_id)["name"] == gained:
