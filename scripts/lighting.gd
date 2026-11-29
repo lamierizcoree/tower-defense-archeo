@@ -145,7 +145,6 @@ func _draw() -> void:
 		_draw_brazier(Grid.cell_to_world(b), t)
 	for cell in torches:
 		_draw_torch(Grid.cell_to_world(cell), t, torches[cell]["snuffed"] > 0.0, cell)
-	_draw_campfire(Grid.cell_to_world(level.goal), t)
 	_draw_preview()
 
 
@@ -179,14 +178,6 @@ func _draw_torch(c: Vector2, t: float, snuffed: bool, cell: Vector2i) -> void:
 			draw_circle(base + Vector2(sin(k * 6.0 + cell.x) * 4.0, -16 - k * 22.0), 3.0 + k * 4.0, Color(0.6, 0.6, 0.65, 0.35 * (1.0 - k)))
 	else:
 		_flame(base + Vector2(0, -12), 12.0, t, float(cell.x * 7 + cell.y))
-
-
-## Feu du campement des archéologues, sur la sortie.
-func _draw_campfire(c: Vector2, t: float) -> void:
-	for i in 3:
-		var a := PI * 0.15 + i * PI * 0.35
-		draw_line(c + Vector2(cos(a), 0.4) * 12.0 + Vector2(0, 10), c + Vector2(-cos(a), -0.2) * 12.0 + Vector2(0, 8), Color("5a3a20"), 4.0)
-	_flame(c + Vector2(0, 8), 14.0, t, 3.0)
 
 
 ## Carte Torche choisie : aperçu des cases que la torche éclairerait.

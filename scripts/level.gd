@@ -136,7 +136,6 @@ func _ready() -> void:
 		lighting.level = self
 		lighting.braziers = braziers
 		add_child(lighting)
-		_say("Il fait noir : pose des torches, les tours ne visent que dans la lumière", 5.0)
 	var layer := CanvasLayer.new()
 	layer.follow_viewport_enabled = true   # suit la mise à l'échelle de l'écran (screen.gd)
 	add_child(layer)

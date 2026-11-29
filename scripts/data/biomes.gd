@@ -62,6 +62,9 @@ const LIST := [
 		"id": "tombeau",
 		"name": "Tombeau ancien",
 		"subtitle": "La nécropole",
+		"spawn_name": "Caveau ouvert",
+		"spawn_desc": "Les archéologues ont descellé un caveau.\nCe qui y reposait remonte vers la lumière.",
+		"intro": "Il fait noir : pose des torches, les tours ne visent que dans la lumière",
 		"boss": "roi_momie",
 		"rules": [
 			"Il fait noir : les tours ne visent que les ennemis dans la lumière.",
