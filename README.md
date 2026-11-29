@@ -115,7 +115,27 @@ Les règles et leurs chiffres sont dans `scripts/data/difficulty.gd`.
 4. **L'atelier de cartes** : après chaque victoire, on améliore une carte du deck construit au camp (les Torches du tombeau, ajoutées d'office, n'y sont pas proposées). On peut aussi graver une relique (elle est détruite) pour une amélioration de plus, et acheter une relique ou un joker à l'étal avec le trésor.
 5. **Le bilan** : à la fin de chaque niveau réussi, un bilan montre les ennemis vaincus, les fuites, l'or gagné, le trésor gardé, le score, et les dégâts de chaque tour (la meilleure est marquée d'une étoile). Espace ou clic pour continuer.
 6. **Le trésor** : à la fin de chaque niveau, la moitié de l'or restant devient du trésor, qui se garde pour toute l'expédition. On le dépense chez le marchand et dans certains événements. Une relique ou un joker gagné sans place libre est revendu automatiquement en trésor.
-7. Après le boss du désert, on passe à la glace. Après le boss de la glace, l'expédition est réussie.
+7. Après le boss du désert, on passe à la glace, puis au tombeau ancien. Après le boss du tombeau, l'expédition est réussie.
+8. **Le sanctuaire des fossiles** : chaque boss vaincu laisse sa relique fossile. Juste après l'atelier de cartes, on entre dans le sanctuaire (voir plus bas).
+
+### Le sanctuaire des fossiles
+
+Chaque monde donne une relique fossile à la victoire sur son boss : l'Élytre fossile (Scarabée-Roi), le Cœur de givre fossile (Colosse gelé) et la Bandelette pétrifiée (Roi-Momie). Le sanctuaire a **3 autels**, tirés au début de l'expédition parmi 6. Il faut poser le fossile sur un autel libre : c'est obligatoire et définitif. L'autel réveille une **malédiction** qui change les règles pour les ennemis de tous les mondes suivants, et donne une **contrepartie** jusqu'à la fin de l'expédition. Un autel ne prend qu'un fossile : avec 3 mondes, les 3 malédictions seront toutes actives dans le monde du boss final (pas encore créé). La première malédiction posée dure le plus longtemps, c'est là que se joue le choix.
+
+Tant qu'une malédiction n'a jamais été déclenchée (toutes expéditions confondues), son autel est « inconnu » : on voit la contrepartie, mais la malédiction est cachée (« ??? »). Elle est révélée pour de bon dès qu'on y pose un fossile (sauvegardé dans le profil).
+
+Chaque fossile **résonne** avec 2 autels (✦) : posé dessus, la contrepartie est plus forte.
+
+| Autel | Malédiction | Contrepartie (résonance) | Résonne avec |
+|---|---|---|---|
+| Sol instable | Pas plus de 3 murs alignés (ligne, colonne ou diagonale) | +2 murs au début de chaque niveau (+3) | Élytre |
+| Murs friables | Pendant les vagues, un mur sans tour ni torche s'effondre toutes les 15 s (il revient dans la réserve) | +1 mur après chaque vague (+2) | Élytre |
+| Carapace | Chaque ennemi ignore le premier coup reçu (les boss, les 3 premiers) | Tours et cartes +10 % de dégâts (+15 %) | Cœur de givre |
+| Pierres jalouses | Deux tours du même type ne peuvent pas être voisines (diagonales comprises) | Tours +10 % de portée (+15 %) | Cœur de givre |
+| Revenants | 1 ennemi sur 4 se relève une fois avec la moitié de ses PV (ni boss, ni jarres) | +1 or par ennemi tué (+2) | Bandelette |
+| Tribut | Dans un niveau, chaque tour posée coûte 2 or de plus que la précédente | +15 or au début de chaque niveau (+25) | Bandelette |
+
+Les malédictions actives sont rappelées sur la carte et dans le détail de la prochaine vague. Réglages et textes : `scripts/data/fossils.gd`. Pour ajouter le monde du boss final, il suffit de l'ajouter à la fin de `Biomes.LIST` sans fossile : le sanctuaire apparaîtra alors aussi après le boss du tombeau.
 
 ### Les biomes
 
@@ -338,6 +358,7 @@ Pour modifier un sprite : éditer le SVG (Inkscape, ou n'importe quel éditeur v
 - `scripts/map_gen.gd` : création de la carte à embranchements.
 - `scripts/level.gd` : un niveau (murs, pathfinding `AStarGrid2D`, vagues, dunes, tempête, affichage).
 - `scripts/map_screen.gd`, `scripts/reward_screen.gd`, `scripts/end_screen.gd` : les autres écrans.
+- `scripts/sanctuary_screen.gd` : le sanctuaire des fossiles (données dans `scripts/data/fossils.gd`).
 - `scripts/data/` : les données à modifier pour équilibrer (biomes, plans des niveaux, ennemis, jokers, reliques, améliorations, cartes).
 - `scripts/cards_screen.gd` : l'atelier de cartes après chaque victoire ; `scripts/deck_screen.gd` : la construction du deck au camp de base.
 - `scripts/grid.gd` : taille de la grille, conversions case ↔ pixels.

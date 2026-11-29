@@ -48,4 +48,7 @@ func _draw() -> void:
 		var rule := Difficulty.rule_of(d)
 		draw_string(font, Vector2(0, 560), "%s débloquée ! Nouvelle règle : %s" % [Difficulty.name_of(d), rule["name"]], HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 17, Color("ff8a5c"))
 		draw_string(font, Vector2(0, 584), rule["desc"], HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 14, Color(1, 1, 1, 0.7))
+	if Run.victory and not Run.fossils.is_empty():
+		var f := Fossils.get_fossil(Run.fossils[0])
+		draw_string(font, Vector2(0, 606), "%s rapporté : il attend le sanctuaire du monde du boss final (bientôt)." % f["name"], HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 14, Color("c8a0e8"))
 	UI.button(self, BUTTON, "Retour au camp de base", BUTTON.has_point(get_global_mouse_position()))

@@ -35,6 +35,9 @@ var acid := 0.0              # spécialisation Acide : dégâts subis en plus ta
 var stun_time := 0.0         # gelé ou étourdi (formes éveillées) : ne bouge plus
 var brittle := 0.0           # Givre mordant : dégâts subis en plus
 var brittle_time := 0.0
+var shield := 0             # malédiction Carapace : coups encore annulés
+var revenant := false       # malédiction Revenants : se relèvera une fois à sa mort
+var risen := false          # ... ou s'est déjà relevé
 var regen := 0.0             # difficulté « Chair maudite » : part des PV regagnée par seconde
 var others: Array = []       # tous les ennemis du niveau (pour l'embaumeur)
 var towers: Dictionary = {}  # toutes les tours du niveau (pour le pilleur)
@@ -221,6 +224,9 @@ func _sabotage() -> void:
 ## source = la tour qui inflige les dégâts (pour le bilan), ou null.
 func take_damage(amount: float, source: Node = null) -> void:
 	if dead:
+		return
+	if shield > 0:
+		shield -= 1   # Carapace : ce coup glisse sur la pierre
 		return
 	if acid > 0.0 and poison_time > 0.0:
 		amount *= 1.0 + acid
@@ -437,6 +443,10 @@ func _draw_status(r: float) -> void:
 		draw_rect(Rect2(-r - 2, -r - 2, 2 * r + 4, 2 * r + 4), Color(0.85, 0.97, 1.0, 0.8), false, 1.5)
 	if brittle_time > 0.0:
 		draw_arc(Vector2.ZERO, r + 8, 0.0, TAU, 6, Color("bfe6ff"), 1.5)  # givre mordant : hexagone
+	if shield > 0:
+		draw_arc(Vector2.ZERO, r + 4, 0.0, TAU, 8, Color("b8aa90"), 3.0)  # carapace de pierre : octogone
+	if risen:
+		draw_arc(Vector2.ZERO, r + 5, 0.0, TAU, 20, Color(0.75, 0.55, 0.95, 0.8), 1.5)  # revenant
 
 	# Barre de vie
 	var w := maxf(30.0, r * 2.2)
