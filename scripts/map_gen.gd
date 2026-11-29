@@ -3,6 +3,7 @@ extends RefCounted
 ## Crée la carte à embranchements d'un biome.
 ## La carte est une liste d'étages. Chaque étage est une liste de nœuds :
 ##   type   : "combat", "elite", "boss", "fouille" (combat avec une mission),
+##            "siege" (mission spéciale : tenir 4 minutes, relique garantie),
 ##            "event" (événement), "shop" (marchand) ou "camp" (feu de camp)
 ##   layout : identifiant du plan (voir levels.gd)
 ##   links  : index des nœuds de l'étage suivant auxquels ce nœud mène
@@ -11,6 +12,9 @@ extends RefCounted
 const FLOORS := 5            # 4 étages de niveaux + le boss
 ## Chances de chaque type de nœud aux étages du milieu (le reste est du combat).
 const NODE_CHANCES := {"elite": 0.28, "event": 0.16, "fouille": 0.1, "shop": 0.08, "camp": 0.06}
+## Étages où peut se trouver le siège (mission spéciale) : un seul par biome, jamais au 1er étage
+## ni juste avant le boss. C'est un détour au choix : l'étage a toujours un autre nœud.
+const SIEGE_FLOORS := [1, 2]
 
 
 static func generate(rng: RandomNumberGenerator, biome_index: int) -> Array:
@@ -37,8 +41,23 @@ static func generate(rng: RandomNumberGenerator, biome_index: int) -> Array:
 					nodes[rng.randi_range(0, nodes.size() - 1)]["type"] = "shop" if rng.randf() < 0.5 else "camp"
 			previous_layouts = layouts
 		floors.append(nodes)
+	_place_siege(rng, floors)
 	_link(rng, floors)
 	return floors
+
+
+## Un siège par biome : il remplace un nœud de combat (ou à défaut un autre nœud) d'un
+## des étages SIEGE_FLOORS.
+static func _place_siege(rng: RandomNumberGenerator, floors: Array) -> void:
+	var f: int = SIEGE_FLOORS[rng.randi_range(0, SIEGE_FLOORS.size() - 1)]
+	var nodes: Array = floors[f]
+	var candidates := []
+	for i in nodes.size():
+		if nodes[i]["type"] == "combat":
+			candidates.append(i)
+	if candidates.is_empty():
+		candidates = range(nodes.size())
+	nodes[candidates[rng.randi_range(0, candidates.size() - 1)]]["type"] = "siege"
 
 
 static func _roll_type(rng: RandomNumberGenerator) -> String:
@@ -52,7 +71,7 @@ static func _roll_type(rng: RandomNumberGenerator) -> String:
 
 ## Vrai pour les nœuds où l'on se bat.
 static func is_fight(type: String) -> bool:
-	return type in ["combat", "elite", "boss", "fouille"]
+	return type in ["combat", "elite", "boss", "fouille", "siege"]
 
 
 static func _node(type: String, layout: String, pos: float) -> Dictionary:

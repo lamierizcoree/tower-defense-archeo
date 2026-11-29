@@ -13,13 +13,14 @@ const FORGE_BUTTON := Rect2(650, 20, 140, 34)
 
 var hovered := Vector2i(-1, -1)
 
-const SYMBOLS := {"combat": "⚔", "elite": "!", "boss": "☠", "fouille": "✦", "event": "?", "shop": "$", "camp": "▲"}
+const SYMBOLS := {"combat": "⚔", "elite": "!", "boss": "☠", "fouille": "✦", "event": "?", "shop": "$", "camp": "▲", "siege": "⌛"}
 const NAMES := {"event": "Événement", "shop": "Marchand ambulant", "camp": "Feu de camp"}
 const DESCRIPTIONS := {
 	"combat": "Combat",
 	"elite": "Élite : plus dur, récompense rare garantie",
 	"boss": "Boss : ce qui dormait au fond",
 	"fouille": "Fouille : combat avec une mission, relique rare si réussie",
+	"siege": "Mission spéciale : tenir 4 min, relique rare",
 	"event": "Une rencontre ou une découverte, avec un choix",
 	"shop": "Dépense ton trésor : reliques, jokers, vies",
 	"camp": "Repos, fouille des environs ou tri des jokers",
@@ -115,7 +116,7 @@ func _draw() -> void:
 		var lines := [
 			Levels.get_layout(n["layout"])["name"] if MapGen.is_fight(n["type"]) else NAMES[n["type"]],
 			DESCRIPTIONS[n["type"]],
-			("%d vagues" % Levels.WAVE_COUNT[n["type"]]) if MapGen.is_fight(n["type"]) else "Pas de combat",
+			_fight_line(n["type"]),
 		]
 		var p := Vector2(Grid.SCREEN.x - 314, 560)  # coin en bas à droite, hors de la carte
 		draw_rect(Rect2(p, Vector2(290, 72)), Color(0, 0, 0, 0.45))
@@ -141,6 +142,8 @@ func _type_color(type: String) -> Color:
 			return Color("7d3c98")
 		"fouille":
 			return Color("2e8c8c")
+		"siege":
+			return Color("c8642a")
 		"event":
 			return Color("4f6fac")
 		"shop":
@@ -148,6 +151,15 @@ func _type_color(type: String) -> Color:
 		"camp":
 			return Color("4c8c4a")
 	return Color("8c7a5b")
+
+
+## Troisième ligne de l'infobulle d'un nœud.
+func _fight_line(type: String) -> String:
+	if type == "siege":
+		return "Flux continu, 1 carte livrée toutes les 30 s"
+	if MapGen.is_fight(type):
+		return "%d vagues" % Levels.WAVE_COUNT[type]
+	return "Pas de combat"
 
 
 func _joker_names() -> String:
