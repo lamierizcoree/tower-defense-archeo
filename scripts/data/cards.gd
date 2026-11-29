@@ -26,7 +26,7 @@ extends RefCounted
 ## de leur tour. Les jokers et les reliques qui demandent des étiquettes ("needs") ne sont
 ## proposés que si le deck de l'expédition en contient (voir deck_tags et needs_met).
 
-const DECK_SIZE := 20
+const DECK_SIZE := 15
 const DRAW_START := 5
 const DRAW_PER_WAVE := 3
 const HAND_MAX := 9
@@ -74,10 +74,10 @@ const DATA := {
 		"radius": [2.5, 3.0, 3.5], "tags": ["lumiere"]},
 }
 
-## Deck de départ, si le joueur n'en a pas construit (20 cartes).
+## Deck de départ, si le joueur n'en a pas construit (15 cartes).
 const DEFAULT_DECK := {
-	"arbalete": 3, "carabine": 1, "givre": 2, "baliste": 2, "mortier": 2,
-	"alambic": 2, "totem": 1, "fournaise": 1, "bobine": 1, "pointes": 3, "lampe": 2,
+	"arbalete": 3, "carabine": 1, "givre": 2, "baliste": 1, "mortier": 1,
+	"alambic": 1, "totem": 1, "fournaise": 1, "bobine": 1, "pointes": 2, "lampe": 1,
 }
 
 

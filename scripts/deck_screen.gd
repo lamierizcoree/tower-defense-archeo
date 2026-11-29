@@ -1,5 +1,5 @@
 extends Node2D
-## Construire son deck au camp de base : 20 cartes choisies parmi celles débloquées,
+## Construire son deck au camp de base : 15 cartes choisies parmi celles débloquées,
 ## avec au moins une carte de tour (les murs ne sont plus des cartes). Les cartes se débloquent
 ## avec le rang d'archéologue. Le deck est sauvegardé dans le profil.
 

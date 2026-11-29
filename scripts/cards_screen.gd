@@ -61,8 +61,18 @@ func _stall_blocked(item: Dictionary) -> String:
 
 
 func _can_upgrade(i: int) -> bool:
-	return i >= 0 and i < Run.deck.size() and upgrades_left > 0 and Run.deck[i]["lvl"] < Cards.MAX_LEVEL \
+	return i in _cards() and upgrades_left > 0 and Run.deck[i]["lvl"] < Cards.MAX_LEVEL \
 		and not Run.has_joker("plans")
+
+
+## Cartes présentées à l'atelier (index dans Run.deck) : celles du deck construit au camp.
+## Les torches du tombeau sont ajoutées d'office et ne s'améliorent pas ici.
+func _cards() -> Array:
+	var list := []
+	for i in Run.deck.size():
+		if Cards.kind_of(Run.deck[i]["id"]) != "light":
+			list.append(i)
+	return list
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -81,9 +91,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		var c := Cards.get_card(Run.deck[chosen]["id"])
 		message = "%s améliorée (%s)." % [c["name"], "★".repeat(Run.deck[chosen]["lvl"])]
 		return
-	for i in Run.deck.size():
-		if _card_rect(i).has_point(p):
-			chosen = i
+	var list := _cards()
+	for k in list.size():
+		if _card_rect(k).has_point(p):
+			chosen = list[k]
 			return
 	for i in Run.relics.size():
 		if _relic_rect(i).has_point(p) and not Run.has_joker("plans"):
@@ -120,18 +131,19 @@ func _draw() -> void:
 	if Run.has_joker("plans"):
 		sub = "Plans du maître : tout ton deck est au niveau maximum, l'atelier n'améliore plus rien"
 	draw_string(font, Vector2(0, 76), sub, HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 15, Color.WHITE if upgrades_left > 0 else Color(1, 1, 1, 0.55))
-	draw_string(font, Vector2(0, 98), "Ton deck (%d cartes)  ·  Trésor %d" % [Run.deck.size(), Run.treasure], HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 13, Color(1, 1, 1, 0.55))
+	var list := _cards()
+	draw_string(font, Vector2(0, 98), "Ton deck (%d cartes)  ·  Trésor %d" % [list.size(), Run.treasure], HORIZONTAL_ALIGNMENT_CENTER, Grid.SCREEN.x, 13, Color(1, 1, 1, 0.55))
 
-	for i in Run.deck.size():
-		var r := _card_rect(i)
-		var card: Dictionary = Run.deck[i]
-		UI.deck_card(self, r, card["id"], card["lvl"], r.has_point(mouse), i == chosen, card["lvl"] >= Cards.MAX_LEVEL)
+	for k in list.size():
+		var r := _card_rect(k)
+		var card: Dictionary = Run.deck[list[k]]
+		UI.deck_card(self, r, card["id"], card["lvl"], r.has_point(mouse), list[k] == chosen, card["lvl"] >= Cards.MAX_LEVEL)
 
 	# Détail de la carte choisie
 	var shown := chosen
-	for i in Run.deck.size():
-		if _card_rect(i).has_point(mouse):
-			shown = i
+	for k in list.size():
+		if _card_rect(k).has_point(mouse):
+			shown = list[k]
 	if shown >= 0:
 		var card: Dictionary = Run.deck[shown]
 		var c := Cards.get_card(card["id"])
