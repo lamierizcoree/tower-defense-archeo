@@ -5,12 +5,12 @@ extends RefCounted
 ## Légende des plans (20 colonnes x 12 lignes) :
 ##   .  case libre        #  rocher (bloque, on ne construit pas dessus)
 ##   ~  glace (on peut construire, les ennemis y glissent deux fois plus vite)
-##   S  entrée des ennemis (il peut y en avoir plusieurs)
-##   G  sortie que les ennemis veulent atteindre
+##   S  entrée des ennemis : terriers (désert) ou grotte de glace (il peut y en avoir plusieurs)
+##   G  campement des archéologues, que les ennemis veulent atteindre
 
 const LAYOUTS := {
 	# ---------------- Désert ----------------
-	"d1": {"name": "Le campement", "rows": [
+	"d1": {"name": "Le premier chantier", "rows": [
 		"....................",
 		"....................",
 		".....#........#.....",

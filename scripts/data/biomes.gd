@@ -3,11 +3,18 @@ extends RefCounted
 ## Les biomes de l'expédition, dans l'ordre où on les traverse.
 ## Chaque biome change le terrain, les ennemis et le rythme des tours.
 
+## Le campement des archéologues : ce que les ennemis veulent atteindre, dans tous les biomes.
+const CAMP_NAME := "Campement de l'expédition"
+const CAMP_DESC := "Les archéologues y trient leurs trouvailles et cherchent le trésor ancien.\nChaque ennemi qui l'atteint te coûte des vies."
+
 const LIST := [
 	{
 		"id": "desert",
 		"name": "Désert",
 		"subtitle": "Les ruines ensablées",
+		"spawn_name": "Terriers",
+		"spawn_desc": "En creusant, l'expédition a percé d'anciens terriers.\nCe qui dormait sous le sable en sort par ici.",
+		"intro": "Ça gratte au fond des terriers",
 		"boss": "scarabee",
 		"rules": [
 			"Des dunes recouvrent des cases entre les vagues.",
@@ -30,6 +37,9 @@ const LIST := [
 		"id": "glace",
 		"name": "Glace",
 		"subtitle": "Le glacier des oubliés",
+		"spawn_name": "Grotte de glace",
+		"spawn_desc": "Une faille s'est ouverte dans le glacier.\nCe que la glace gardait prisonnier s'en échappe.",
+		"intro": "La grotte de glace gronde",
 		"boss": "colosse_gele",
 		"rules": [
 			"Les ennemis glissent sur la glace : vitesse doublée sur les cases gelées.",
