@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- Campement de l'expédition (glace) : tente enneigée, traîneau chargé, fanion. Le feu est dessiné par code (art.gd). -->
+  <defs>
+    <linearGradient id="toile" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#e98a5a"/><stop offset="0.55" stop-color="#c4612f"/><stop offset="1" stop-color="#83391a"/>
+    </linearGradient>
+    <linearGradient id="caisse" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#c58d52"/><stop offset="1" stop-color="#7c5128"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="33" cy="52" rx="28" ry="8" fill="#000" fill-opacity="0.22"/>
+  <g stroke="#2a1708" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M50 44 L50 6" fill="none" stroke-width="1.6"/>
+    <path d="M50 7 L62 10 L50 14 Z" fill="#2f6fb0"/>
+    <!-- tente -->
+    <path d="M6 46 L22 14 L42 46 Z" fill="url(#toile)"/>
+    <path d="M22 14 L34 46 L42 46" fill="#8f421f"/>
+    <path d="M17 46 L22 30 L27 46 Z" fill="#2a1a12"/>
+    <path d="M22 14 L22 10" fill="none" stroke-width="1.6"/>
+    <!-- neige sur la tente -->
+    <path d="M22 14 L13 32 Q16 30 18 31 Q20 27 23 28 Q26 25 29 27 Z" fill="#f8fcff" stroke="#9fb6c8"/>
+    <!-- traîneau chargé -->
+    <path d="M36 49 L56 49 Q60 49 60 45" fill="none" stroke="#5a3a1a" stroke-width="1.6"/>
+    <rect x="38" y="38" width="16" height="9" rx="1" fill="url(#caisse)"/>
+    <path d="M38 42.5 H54 M46 38 V47" fill="none" stroke="#5a3a1a" stroke-width="0.9"/>
+    <path d="M38 38 Q46 34 54 38" fill="#f8fcff" stroke="#9fb6c8"/>
+    <!-- congère -->
+    <path d="M2 50 Q8 44 16 48 Q12 52 2 50 Z" fill="#f2f7fb" stroke="#9fb6c8"/>
+    <!-- pierres du foyer -->
+    <circle cx="28" cy="54" r="1.8" fill="#7c8a99" stroke-width="0.8"/><circle cx="33" cy="56" r="1.8" fill="#7c8a99" stroke-width="0.8"/>
+    <circle cx="38" cy="54.5" r="1.8" fill="#7c8a99" stroke-width="0.8"/>
+    <path d="M29 53 L37 55 M30 55.5 L36 52.5" fill="none" stroke="#5a3a1a" stroke-width="1.6"/>
+  </g>
+</svg>

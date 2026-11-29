@@ -13,6 +13,16 @@ const WALL_TEXTURES := {
 	"glace": preload("res://art/sprites/mur_glace.png"),
 	"tombeau": preload("res://art/sprites/mur_tombeau.png"),
 }
+## Entrée des ennemis (terriers dans le désert, grotte de glace) et campement à défendre.
+const SPAWN_TEXTURES := {
+	"desert": preload("res://art/sprites/terrier.png"),
+	"glace": preload("res://art/sprites/grotte_glace.png"),
+}
+const CAMP_TEXTURES := {
+	"desert": preload("res://art/sprites/campement_desert.png"),
+	"glace": preload("res://art/sprites/campement_glace.png"),
+}
+const LANDMARK_SIZE := 64.0   # un peu plus grand qu'une case, pour qu'on les repère tout de suite
 
 ## Couleurs des murs selon le biome.
 const WALL_PALETTES := {
@@ -116,3 +126,53 @@ static func draw_wall(canvas: CanvasItem, cell: Vector2i, walls: Dictionary, bio
 		var pts := PackedVector2Array([c + Vector2(0, -q), c + Vector2(q, 0), c + Vector2(0, q), c + Vector2(-q, 0), c + Vector2(0, -q)])
 		canvas.draw_polyline(pts, Color(0.6, 0.8, 1.0, glow), 2.0)
 		canvas.draw_circle(c, 2.5, Color(0.8, 0.9, 1.0, glow))
+
+
+## Rectangle d'un repère (entrée, campement) : centré sur sa case, mais gardé dans la grille
+## pour ne pas déborder sous la barre d'infos ou la main de cartes.
+static func landmark_rect(cell: Vector2i) -> Rect2:
+	var size := Vector2(LANDMARK_SIZE, LANDMARK_SIZE)
+	var pos := Grid.cell_to_world(cell) - size / 2.0
+	var area := Rect2(Grid.OFFSET, Vector2(Grid.COLS, Grid.ROWS) * Grid.CELL)
+	pos.x = clampf(pos.x, area.position.x, area.end.x - size.x)
+	pos.y = clampf(pos.y, area.position.y, area.end.y - size.y)
+	return Rect2(pos, size)
+
+
+## L'entrée des ennemis. Pendant une vague, des yeux luisent au fond du trou.
+static func draw_spawn(canvas: CanvasItem, cell: Vector2i, biome_id: String, awake: bool) -> void:
+	var k := LANDMARK_SIZE / 64.0
+	var tex: Texture2D = SPAWN_TEXTURES.get(biome_id, SPAWN_TEXTURES["desert"])
+	var r := landmark_rect(cell)
+	canvas.draw_texture_rect(tex, r, false)
+	if not awake:
+		return
+	var t := Time.get_ticks_msec() / 1000.0
+	# clignement : les yeux se ferment un court instant de temps en temps
+	var blink := fmod(t + cell.x * 0.7 + cell.y * 0.3, 3.2) < 0.15
+	if blink:
+		return
+	var eye := Color("ffcf3a") if biome_id == "desert" else Color("8ff0ff")
+	var hole := Vector2(30, 37) if biome_id == "desert" else Vector2(32, 44)
+	var at := r.position + hole * k + Vector2(sin(t * 0.9 + cell.y) * 2.0, 0)
+	for side in [-1.0, 1.0]:
+		var p: Vector2 = at + Vector2(side * 3.2, 0)
+		canvas.draw_circle(p, 3.2, Color(eye, 0.25))
+		canvas.draw_circle(p, 1.5, eye)
+
+
+## Le campement des archéologues : tente, caisses et un petit feu qui crépite.
+## danger (0 à 1) : le feu rougeoie quand il reste peu de vies.
+static func draw_camp(canvas: CanvasItem, cell: Vector2i, biome_id: String, danger: float) -> void:
+	var k := LANDMARK_SIZE / 64.0
+	var tex: Texture2D = CAMP_TEXTURES.get(biome_id, CAMP_TEXTURES["desert"])
+	var r := landmark_rect(cell)
+	canvas.draw_texture_rect(tex, r, false)
+	var t := Time.get_ticks_msec() / 1000.0
+	var fire := r.position + Vector2(33, 53) * k
+	var flick := 0.8 + 0.2 * sin(t * 11.0) * sin(t * 7.3 + 1.0)
+	canvas.draw_circle(fire, 9.0 * flick, Color(1.0, 0.55 - 0.3 * danger, 0.15, 0.18))
+	var h := 9.0 * flick
+	canvas.draw_colored_polygon(PackedVector2Array([fire + Vector2(-4, 0), fire + Vector2(-1.5, -h * 0.6),
+		fire + Vector2(0.5 * sin(t * 9.0), -h), fire + Vector2(2, -h * 0.55), fire + Vector2(4, 0)]), Color("f08a24"))
+	canvas.draw_colored_polygon(PackedVector2Array([fire + Vector2(-2, 0), fire + Vector2(0, -h * 0.6), fire + Vector2(2, 0)]), Color("ffe27a"))

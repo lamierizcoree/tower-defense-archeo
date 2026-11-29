@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- Campement de l'expédition (désert) : tente de toile, caisses, pioche et fanion. Le feu est dessiné par code (art.gd). -->
+  <defs>
+    <linearGradient id="toile" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f4e7c8"/><stop offset="0.55" stop-color="#ddc79a"/><stop offset="1" stop-color="#a88e5e"/>
+    </linearGradient>
+    <linearGradient id="caisse" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#c58d52"/><stop offset="1" stop-color="#7c5128"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="33" cy="52" rx="28" ry="8" fill="#000" fill-opacity="0.25"/>
+  <g stroke="#2a1708" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round">
+    <!-- mât et fanion de l'expédition -->
+    <path d="M50 46 L50 6" fill="none" stroke-width="1.6"/>
+    <path d="M50 7 L62 10 L50 14 Z" fill="#c8402e"/>
+    <!-- tente -->
+    <path d="M6 46 L22 14 L42 46 Z" fill="url(#toile)"/>
+    <path d="M22 14 L34 46 L42 46" fill="#b39a68"/>
+    <path d="M17 46 L22 30 L27 46 Z" fill="#3a2a18"/>
+    <path d="M22 30 L19 46" fill="none" stroke="#c9b283"/>
+    <path d="M22 14 L22 10" fill="none" stroke-width="1.6"/>
+    <path d="M6 46 L2 50 M42 46 L46 50" fill="none" stroke="#6b5434" stroke-width="0.9"/>
+    <!-- caisses de fouilles -->
+    <rect x="38" y="38" width="14" height="11" rx="1" fill="url(#caisse)"/>
+    <path d="M38 43.5 H52 M45 38 V49" fill="none" stroke="#5a3a1a" stroke-width="0.9"/>
+    <rect x="41" y="30" width="10" height="8" rx="1" fill="url(#caisse)"/>
+    <path d="M41 34 H51" fill="none" stroke="#5a3a1a" stroke-width="0.9"/>
+    <!-- pioche posée -->
+    <path d="M8 56 L20 47" fill="none" stroke="#7c5128" stroke-width="2"/>
+    <path d="M15 46 Q19 44 23 49" fill="none" stroke="#8a8f96" stroke-width="2.2"/>
+    <!-- pierres du foyer -->
+    <circle cx="28" cy="54" r="1.8" fill="#9c8a72" stroke-width="0.8"/><circle cx="33" cy="56" r="1.8" fill="#9c8a72" stroke-width="0.8"/>
+    <circle cx="38" cy="54.5" r="1.8" fill="#9c8a72" stroke-width="0.8"/>
+    <path d="M29 53 L37 55 M30 55.5 L36 52.5" fill="none" stroke="#5a3a1a" stroke-width="1.6"/>
+  </g>
+</svg>
