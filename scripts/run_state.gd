@@ -40,9 +40,9 @@ var tutorial := false               # le tutoriel est en cours (voir data/tutori
 var _saved := {}                    # l'expédition mise de côté pendant le tutoriel
 ## Glyphes d'éveil : chance qu'un élite en lâche un (doublée au maximum de la stat Chance),
 ## et nombre lâché par un boss.
-const GLYPH_ELITE_CHANCE := 0.2
+const GLYPH_ELITE_CHANCE := 0.05
 const GLYPH_LUCK_MAX := 2.0
-const GLYPH_BOSS := 2
+const GLYPH_BOSS := 1
 
 const _SAVED_KEYS := ["glyphs", "awakened", "lives", "score", "kills", "deck", "jokers", "relics", "mission", "mission_ok",
 	"difficulty", "biome_index", "boss_killed"]
@@ -118,7 +118,7 @@ func end_tutorial(scene: String) -> void:
 	get_tree().change_scene_to_file(scene)
 
 
-## Chance qu'un élite lâche un glyphe : de 20 % (Chance à 0) à 40 % (Chance au maximum).
+## Chance qu'un élite lâche un glyphe : de 5 % (Chance à 0) à 10 % (Chance au maximum).
 func glyph_elite_chance() -> float:
 	return GLYPH_ELITE_CHANCE * lerpf(1.0, GLYPH_LUCK_MAX, Profile.luck())
 
