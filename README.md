@@ -141,11 +141,17 @@ Chaque biome a 5 niveaux et une salle de boss, dessinés à la main dans `script
 
 Les deux boss ont **deux phases**. Sous la moitié de ses PV, le Scarabée-Roi accélère et appelle 4 rapides. Le Colosse gelé gèle les tours proches pendant 4 s et libère 2 colosses.
 
+### L'éveil des tours (formes finales)
+
+Les élites lâchent parfois un **glyphe d'éveil** (20 %, jusqu'à 40 % avec la stat Chance) et les boss en lâchent 2. Une tour niveau 3 peut s'éveiller (niveau 4) contre 1,5 fois son prix en or, avec le choix entre 2 formes finales.
+
+Le premier éveil d'un type de tour coûte en plus un glyphe, et **ce choix est définitif pour le reste de l'expédition** : toutes les tours de ce type qui s'éveillent ensuite prennent la même forme, sans nouveau choix et pour de l'or seulement. C'est une vraie spécialisation de la run. À l'expédition suivante, tout est à rechoisir.
+
 ### Les reliques
 
-Les reliques sont des artefacts déterrés qu'on place dans les emplacements des tours. On les trouve dans les récompenses : parfois après un combat, toujours une rare ou légendaire après une élite, et une légendaire après un boss tué (même si aucune n'est encore débloquée : on reçoit alors la plus facile à débloquer). Si le boss s'échappe, il coûte 5 vies et la récompense ne dépasse pas une relique rare. On en garde 8 au maximum.
+Les reliques sont des artefacts déterrés qu'on place dans les emplacements des tours. On les trouve dans les récompenses : parfois après un combat, toujours une rare ou légendaire après une élite, et une légendaire après un boss tué (même si aucune n'est encore débloquée : on reçoit alors la plus facile à débloquer). Si le boss s'échappe, il coûte 5 vies et la récompense ne dépasse pas une relique rare. On en garde 8 au maximum. Les reliques sont **jetables** : une relique posée sur une tour sert pour un seul niveau, puis elle est consommée. Elles servent à se sortir d'un mauvais pas, pas à construire un build durable. Celles qu'on n'a pas posées restent dans l'inventaire, et tout ce qui reste est perdu à la fin de l'expédition. Le carnet ne garde que la liste des reliques débloquées par le rang.
 
-Pendant un niveau, la barre du bas montre tes reliques. Clique sur une relique, puis sur une tour, pour l'y poser. Clique sur une relique déjà posée pour la retirer. Une tour vendue rend ses reliques, et toutes les reliques reviennent dans l'inventaire au niveau suivant.
+Pendant un niveau, la barre du bas montre tes reliques. Clique sur une relique, puis sur une tour, pour l'y poser. Une relique posée est engagée : on ne peut plus la retirer ni la déplacer, et elle est consommée à la fin du niveau (le bilan les liste), même si sa tour a été revendue entre-temps.
 
 Chaque tour porte **une seule relique**. Le joker rare **Écrin double** permet d'en porter 2. Dans tous les cas, une tour ne peut avoir qu'une seule légendaire, et le Totem n'en accepte aucune.
 
